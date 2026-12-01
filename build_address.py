@@ -17,12 +17,12 @@ for row in ws.iter_rows(values_only=True):
         hdr = list(row)
         continue
     r = dict(zip(hdr, ["" if v is None else str(v).strip() for v in row]))
-    if not r["Province (TH)"] or not r["Subdistrict (TH)"]:
+    if not r["Province (EN)"] or not r["Subdistrict (EN)"]:
         continue
-    p = prov.setdefault(r["Province (TH)"], {"n": r["Province (TH)"], "e": r["Province (EN)"], "d": {}})
-    d = p["d"].setdefault(r["District (TH)"], {"n": r["District (TH)"], "t": r["District Type"],
+    p = prov.setdefault(r["Province (EN)"], {"n": r["Province (EN)"], "e": r["Province (EN)"], "d": {}})
+    d = p["d"].setdefault(r["District (EN)"], {"n": r["District (EN)"], "t": r["District Type"],
                                                "st": r["Subdistrict Type"], "s": []})
-    d["s"].append([r["Subdistrict (TH)"], r["Postcode"]])
+    d["s"].append([r["Subdistrict (EN)"], r["Postcode"]])
     count += 1
 out = [{"n": p["n"], "e": p["e"], "d": list(p["d"].values())} for p in prov.values()]
 with open(sys.argv[2], "w", encoding="utf-8") as f:
