@@ -16,9 +16,7 @@
 |---|---|
 | `index.html`, `style.css`, `app.js` | ตัวเว็บ |
 | `data/troubleshooting.xlsx` | ฐานข้อมูลอาการ + ขั้นตอน |
-| `data.js` | ข้อมูลชุดเดียวกับ Excel ฝังไว้ในเว็บ ใช้เมื่อโหลด Excel ไม่ได้ ทำให้เว็บแสดงข้อมูลเองโดยไม่ต้องกดอะไร |
 | `tools/txt_to_xlsx.py` | สคริปต์แปลง `PD .txt` (Notepad++) เป็น Excel |
-| `tools/build_data.py` | สร้าง `data.js` จาก Excel |
 
 ## ขึ้น GitHub Pages
 
@@ -51,10 +49,6 @@
 | Note | คำอธิบายวิธีทำเพิ่มเติม แสดงใต้ขั้นตอน |
 
 แก้เสร็จ commit ไฟล์ขึ้น GitHub ทับไฟล์เดิม เว็บจะใช้ข้อมูลใหม่ทันที
-
-เว็บอ่าน `data/troubleshooting.xlsx` ก่อน ถ้าอ่านไม่ได้ (ไม่มีอินเทอร์เน็ต/เครือข่ายบล็อก/ไม่พบไฟล์) จะใช้ข้อมูลฝังใน `data.js` แทนอัตโนมัติ
-เพื่อให้ `data.js` ตรงกับ Excel ล่าสุด ให้รัน
-`python3 tools/build_data.py data/troubleshooting.xlsx data.js` แล้วอัปโหลดทั้งสองไฟล์
 
 ## แปลงจาก Notepad++ เป็น Excel ใหม่
 

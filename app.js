@@ -344,7 +344,13 @@
     });
 
     /* --- database --- */
-    function applyModel(m, label) {
+    function applyBuffer(buf, label) {
+      if (typeof XLSX === 'undefined') {
+        throw new Error('The Excel reader (SheetJS) did not load. Check the internet connection and reload.');
+      }
+      const wb = XLSX.read(buf, { type: 'array' });
+      const ws = wb.Sheets.Steps || wb.Sheets[wb.SheetNames[0]];
+      const m = buildModel(XLSX.utils.sheet_to_json(ws, { defval: '' }));
       if (!m.length) {
         throw new Error('No symptoms found. The sheet "Steps" needs the columns: Symptom, Step No, Step, Type, Detail, Note.');
       }
@@ -359,35 +365,18 @@
       updateNote();
     }
 
-    function applyBuffer(buf, label) {
-      if (typeof XLSX === 'undefined') {
-        throw new Error('The Excel reader (SheetJS) did not load (blocked network or offline).');
-      }
-      const wb = XLSX.read(buf, { type: 'array' });
-      const ws = wb.Sheets.Steps || wb.Sheets[wb.SheetNames[0]];
-      applyModel(buildModel(XLSX.utils.sheet_to_json(ws, { defval: '' })), label);
-    }
-
-    function fetchOk(url, kind) {
-      return fetch(url, { cache: 'no-cache' }).then(function (res) {
-        if (!res.ok) throw new Error(url + ' → HTTP ' + res.status);
-        return kind === 'json' ? res.json() : res.arrayBuffer();
-      });
-    }
-
     function loadDefault() {
       setStatus('Loading database…');
-      // 1) data/troubleshooting.xlsx (so edits to the Excel go live), 2) built-in copy in data.js
-      fetchOk('data/troubleshooting.xlsx', 'buf')
+      fetch('data/troubleshooting.xlsx', { cache: 'no-cache' })
+        .then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.arrayBuffer();
+        })
         .then(function (buf) { applyBuffer(buf, 'data/troubleshooting.xlsx'); })
-        .catch(function () {
-          if (Array.isArray(root.PD_DATA) && root.PD_DATA.length) {
-            applyModel(buildModel(root.PD_DATA), 'built-in data');
-            return;
-          }
+        .catch(function (e) {
           setStatus('No database loaded');
-          showError('Could not load the database (data.js and data/troubleshooting.xlsx are missing). ' +
-            'Upload all project files to the same GitHub repo, or use “Load Excel…”.');
+          showError('Could not load data/troubleshooting.xlsx (' + e.message + '). ' +
+            'If you opened index.html straight from a folder, use “Load Excel…” or open the GitHub Pages link instead.');
           renderList();
         });
     }
