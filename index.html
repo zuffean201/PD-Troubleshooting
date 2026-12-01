@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PD Troubleshooter</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>PD Troubleshooter</h1>
+      <p class="muted">Customer call &rarr; pick the symptom &rarr; follow the steps. Customer data is kept in this page only and is never saved.</p>
+    </div>
+    <div class="top-actions">
+      <span id="dataStatus" class="muted">Loading database…</span>
+      <label class="btn ghost" title="Use a different Excel file (same format)">
+        Load Excel…
+        <input id="fileInput" type="file" accept=".xlsx,.xls" hidden>
+      </label>
+      <button id="clearAll" class="btn danger" type="button">New call (clear all)</button>
+    </div>
+  </header>
+
+  <div id="errorBox" class="error" hidden></div>
+
+  <main class="grid">
+    <div class="col">
+      <section class="card" id="customerCard">
+        <h2>Customer detail</h2>
+        <div class="fields">
+          <label>Contact ID<input id="contactId" autocomplete="off"></label>
+          <label>Contact Name<input id="contactName" autocomplete="off"></label>
+          <label>Contact Number<input id="contactNumber" autocomplete="off" inputmode="tel"></label>
+          <label>Alternative Number<input id="altNumber" autocomplete="off" inputmode="tel" placeholder="N"></label>
+          <label class="wide">Email<input id="email" autocomplete="off" inputmode="email"></label>
+          <label class="wide">Address<textarea id="address" rows="2" autocomplete="off"></textarea></label>
+        </div>
+      </section>
+
+      <section class="card" id="machineCard">
+        <h2>Machine detail</h2>
+        <div class="fields">
+          <label>Serial Number<input id="serial" autocomplete="off"></label>
+          <label>MTM<input id="mtm" autocomplete="off"></label>
+          <label>Model<input id="model" autocomplete="off"></label>
+          <label>Warranty status
+            <select id="warranty">
+              <option value="">–</option>
+              <option value="IW">In warranty</option>
+              <option value="OOW">Out of warranty</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section class="card" id="problemCard">
+        <h2>Problem</h2>
+        <label class="wide">Problem description
+          <input id="problem" autocomplete="off" placeholder="Pick a symptom below, then edit if needed">
+        </label>
+        <label class="wide">Find symptom
+          <input id="symptomSearch" type="search" autocomplete="off" placeholder="Type to filter, e.g. wifi, battery, keyboard">
+        </label>
+        <ul id="symptomList" class="symptoms" role="listbox" aria-label="Symptoms"></ul>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card" id="stepsCard">
+        <div class="card-head">
+          <h2>Steps</h2>
+          <button id="resetSteps" class="btn ghost small" type="button">Reset step results</button>
+        </div>
+        <p id="stepsHint" class="muted">Select a symptom to see the troubleshooting steps.</p>
+        <div id="resolved" class="resolved" hidden></div>
+        <ol id="steps" class="steps"></ol>
+      </section>
+
+      <section class="card" id="noteCard">
+        <div class="card-head">
+          <h2>Case note</h2>
+          <div>
+            <button id="regenNote" class="btn ghost small" type="button">Regenerate</button>
+            <button id="copyNote" class="btn small" type="button">Copy</button>
+          </div>
+        </div>
+        <textarea id="note" rows="18" spellcheck="false"></textarea>
+        <p class="muted small-text">Built from the fields and step results above. You can edit the text; “Regenerate” rebuilds it.</p>
+      </section>
+    </div>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
