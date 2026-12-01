@@ -65,6 +65,19 @@
     return out;
   }
 
+  // "house no. ..., แขวงX เขตY กรุงเทพมหานคร 10200"  /  "... ตำบลX อำเภอY จังหวัดZ 12345"
+  function addressText(c, a) {
+    const v = function (x) { return (x || '').trim(); };
+    a = a || {};
+    const parts = [];
+    if (v(c.address)) parts.push(v(c.address).replace(/\s*\n\s*/g, ' '));
+    if (a.sub) parts.push((a.stype || '') + a.sub);
+    if (a.district) parts.push((a.dtype || '') + a.district);
+    if (a.province) parts.push(a.province === 'กรุงเทพมหานคร' ? a.province : 'จังหวัด' + a.province);
+    if (a.zip) parts.push(a.zip);
+    return parts.join(' ');
+  }
+
   function buildNote(s, symptom) {
     const v = function (x) { return (x || '').trim(); };
     const c = s.customer, m = s.machine;
@@ -74,7 +87,7 @@
     L.push('CONTACT NUMBER: ' + v(c.phone));
     L.push('ALTERNATIVE: ' + (v(c.alt) || 'N'));
     L.push('EMAIL: ' + v(c.email));
-    L.push('COMPLETE ADDRESS: ' + v(c.address).replace(/\s*\n\s*/g, ', '));
+    L.push('COMPLETE ADDRESS: ' + addressText(c, s.addr));
     L.push('');
     L.push('SERIAL: ' + v(m.serial));
     L.push('MTM: ' + v(m.mtm));
@@ -106,7 +119,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { buildModel: buildModel, buildNote: buildNote, resultLabel: resultLabel };
+    module.exports = { buildModel: buildModel, buildNote: buildNote, resultLabel: resultLabel, addressText: addressText };
   }
   if (typeof document === 'undefined') return;
 
@@ -161,6 +174,7 @@
       return {
         customer: { contactId: '', name: '', phone: '', alt: '', email: '', address: '' },
         machine: { serial: '', mtm: '', model: '', warranty: '' },
+        addr: { province: '', district: '', dtype: '', sub: '', stype: '', zip: '' },
         problem: '',
         symptomIdx: -1,
         results: {},
@@ -194,10 +208,86 @@
     Object.keys(BIND).forEach(function (id) {
       const target = BIND[id];
       const input = $(id);
+      if (!input) return;
       const handler = function () { state[target[0]][target[1]] = input.value; updateNote(); };
       input.addEventListener('input', handler);
       input.addEventListener('change', handler);
     });
+
+    /* --- address dropdowns (province > district > subdistrict > postcode) --- */
+    const ADDR = Array.isArray(root.TH_ADDRESS) ? root.TH_ADDRESS : [];
+    let collator;
+    try { collator = new Intl.Collator('th'); } catch (e) { collator = { compare: function (a, b) { return a < b ? -1 : a > b ? 1 : 0; } }; }
+    const byName = function (a, b) { return collator.compare(a.n, b.n); };
+    const provinces = ADDR.slice().sort(byName);
+    let districts = [], subs = [];
+
+    function fillSelect(sel, placeholder, items, disabled) {
+      sel.textContent = '';
+      sel.appendChild(el('option', { value: '', text: placeholder }));
+      items.forEach(function (it, i) { sel.appendChild(el('option', { value: String(i), text: it })); });
+      sel.disabled = !!disabled;
+    }
+    function addrChanged() { updateNote(); }
+
+    function resetAddress() {
+      state.addr = { province: '', district: '', dtype: '', sub: '', stype: '', zip: '' };
+      districts = []; subs = [];
+      fillSelect($('province'), '–', provinces.map(function (p) { return p.n; }), !provinces.length);
+      fillSelect($('district'), '–', [], true);
+      fillSelect($('subdistrict'), '–', [], true);
+      fillSelect($('postcode'), '–', [], true);
+      $('districtLabel').textContent = 'District / อำเภอ-เขต';
+      $('subdistrictLabel').textContent = 'Subdistrict / ตำบล-แขวง';
+      $('addrHint').hidden = provinces.length > 0;
+    }
+
+    $('province').addEventListener('change', function () {
+      const prov = provinces[$('province').value];
+      state.addr = { province: prov ? prov.n : '', district: '', dtype: '', sub: '', stype: '', zip: '' };
+      subs = [];
+      districts = prov ? prov.d.slice().sort(byName) : [];
+      fillSelect($('district'), '–', districts.map(function (d) { return d.n; }), !districts.length);
+      fillSelect($('subdistrict'), '–', [], true);
+      fillSelect($('postcode'), '–', [], true);
+      const bkk = prov && prov.n === 'กรุงเทพมหานคร';
+      $('districtLabel').textContent = bkk ? 'District / เขต' : 'District / อำเภอ';
+      $('subdistrictLabel').textContent = bkk ? 'Subdistrict / แขวง' : 'Subdistrict / ตำบล';
+      addrChanged();
+    });
+
+    $('district').addEventListener('change', function () {
+      const d = districts[$('district').value];
+      state.addr.district = d ? d.n : '';
+      state.addr.dtype = d ? d.t : '';
+      state.addr.sub = ''; state.addr.stype = ''; state.addr.zip = '';
+      subs = d ? d.s.slice().sort(function (a, b) { return collator.compare(a[0], b[0]); }) : [];
+      fillSelect($('subdistrict'), '–', subs.map(function (x) { return x[0]; }), !subs.length);
+      // postcode list = every postcode used in this district (a subdistrict pick fills it in)
+      const zips = d ? Array.from(new Set(d.s.map(function (x) { return x[1]; }))).sort() : [];
+      const zsel = $('postcode');
+      zsel.textContent = '';
+      zsel.appendChild(el('option', { value: '', text: '–' }));
+      zips.forEach(function (z) { zsel.appendChild(el('option', { value: z, text: z })); });
+      zsel.disabled = !zips.length;
+      if (zips.length === 1) { zsel.value = zips[0]; state.addr.zip = zips[0]; }
+      addrChanged();
+    });
+
+    $('subdistrict').addEventListener('change', function () {
+      const d = districts[$('district').value];
+      const sub = subs[$('subdistrict').value];
+      state.addr.sub = sub ? sub[0] : '';
+      state.addr.stype = sub && d ? d.st : '';
+      if (sub) { $('postcode').value = sub[1]; state.addr.zip = sub[1]; }
+      addrChanged();
+    });
+
+    $('postcode').addEventListener('change', function () {
+      state.addr.zip = $('postcode').value;
+      addrChanged();
+    });
+
     $('problem').addEventListener('input', function () { state.problem = $('problem').value; updateNote(); });
 
     /* --- symptom list --- */
@@ -344,13 +434,7 @@
     });
 
     /* --- database --- */
-    function applyBuffer(buf, label) {
-      if (typeof XLSX === 'undefined') {
-        throw new Error('The Excel reader (SheetJS) did not load. Check the internet connection and reload.');
-      }
-      const wb = XLSX.read(buf, { type: 'array' });
-      const ws = wb.Sheets.Steps || wb.Sheets[wb.SheetNames[0]];
-      const m = buildModel(XLSX.utils.sheet_to_json(ws, { defval: '' }));
+    function applyModel(m, label) {
       if (!m.length) {
         throw new Error('No symptoms found. The sheet "Steps" needs the columns: Symptom, Step No, Step, Type, Detail, Note.');
       }
@@ -365,18 +449,41 @@
       updateNote();
     }
 
+    function applyBuffer(buf, label) {
+      if (typeof XLSX === 'undefined') {
+        throw new Error('The Excel reader (SheetJS) did not load (blocked network or offline).');
+      }
+      const wb = XLSX.read(buf, { type: 'array' });
+      const ws = wb.Sheets.Steps || wb.Sheets[wb.SheetNames[0]];
+      applyModel(buildModel(XLSX.utils.sheet_to_json(ws, { defval: '' })), label);
+    }
+
+    function fetchOk(url, kind) {
+      return fetch(url, { cache: 'no-cache' }).then(function (res) {
+        if (!res.ok) throw new Error(url + ' → HTTP ' + res.status);
+        return kind === 'json' ? res.json() : res.arrayBuffer();
+      });
+    }
+
     function loadDefault() {
       setStatus('Loading database…');
-      fetch('data/troubleshooting.xlsx', { cache: 'no-cache' })
-        .then(function (res) {
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          return res.arrayBuffer();
-        })
-        .then(function (buf) { applyBuffer(buf, 'data/troubleshooting.xlsx'); })
-        .catch(function (e) {
+      // 1) troubleshooting.xlsx (repo root, or data/ folder) so edits to the Excel go live,
+      // 2) built-in copy in data.js
+      const paths = ['troubleshooting.xlsx', 'data/troubleshooting.xlsx'];
+      paths.reduce(function (chain, path) {
+        return chain.catch(function () {
+          return fetchOk(path, 'buf').then(function (buf) { return { buf: buf, path: path }; });
+        });
+      }, Promise.reject())
+        .then(function (r) { applyBuffer(r.buf, r.path); })
+        .catch(function () {
+          if (Array.isArray(root.PD_DATA) && root.PD_DATA.length) {
+            applyModel(buildModel(root.PD_DATA), 'built-in data');
+            return;
+          }
           setStatus('No database loaded');
-          showError('Could not load data/troubleshooting.xlsx (' + e.message + '). ' +
-            'If you opened index.html straight from a folder, use “Load Excel…” or open the GitHub Pages link instead.');
+          showError('Could not load the database (data.js and troubleshooting.xlsx are missing). ' +
+            'Upload all project files to the same GitHub repo folder, or use “Load Excel…”.');
           renderList();
         });
     }
@@ -392,7 +499,8 @@
     /* --- new call --- */
     $('clearAll').addEventListener('click', function () {
       if (!confirm('Clear customer details, problem and step results for a new call?')) return;
-      Object.keys(BIND).forEach(function (id) { $(id).value = ''; });
+      Object.keys(BIND).forEach(function (id) { if ($(id)) $(id).value = ''; });
+      resetAddress();
       $('problem').value = '';
       $('symptomSearch').value = '';
       const fresh = freshState();
@@ -403,6 +511,7 @@
       updateNote();
     });
 
+    resetAddress();
     updateNote();
     renderList();
     loadDefault();

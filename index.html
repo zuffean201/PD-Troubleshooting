@@ -32,8 +32,21 @@
           <label>Contact Name<input id="contactName" autocomplete="off"></label>
           <label>Contact Number<input id="contactNumber" autocomplete="off" inputmode="tel"></label>
           <label>Alternative Number<input id="altNumber" autocomplete="off" inputmode="tel" placeholder="N"></label>
-          <label class="wide">Email<input id="email" autocomplete="off" inputmode="email"></label>
-          <label class="wide">Address<textarea id="address" rows="2" autocomplete="off"></textarea></label>
+          <label>Email<input id="email" autocomplete="off" inputmode="email"></label>
+          <label class="wide">Address (house no., moo, soi, road)<textarea id="address" rows="2" autocomplete="off"></textarea></label>
+          <label>Province / จังหวัด
+            <select id="province"><option value="">–</option></select>
+          </label>
+          <label><span id="districtLabel">District / อำเภอ-เขต</span>
+            <select id="district" disabled><option value="">–</option></select>
+          </label>
+          <label><span id="subdistrictLabel">Subdistrict / ตำบล-แขวง</span>
+            <select id="subdistrict" disabled><option value="">–</option></select>
+          </label>
+          <label>Postcode / รหัสไปรษณีย์
+            <select id="postcode" disabled><option value="">–</option></select>
+          </label>
+          <p id="addrHint" class="muted small-text wide" hidden>Address data (address-data.js) is missing, so only the free-text address can be used.</p>
         </div>
       </section>
 
@@ -91,6 +104,9 @@
   </main>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script>window.XLSX || document.write('<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"><\/script>')</script>
+  <script src="data.js"></script>
+  <script src="address-data.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

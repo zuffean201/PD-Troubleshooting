@@ -132,3 +132,7 @@ textarea { resize: vertical; }
 .choice.sel.good { background: var(--ok); border-color: var(--ok); }
 .choice.sel.bad { background: var(--bad); border-color: var(--bad); }
 .step input.remark { font-size: 13px; padding: 6px 9px; }
+
+.fields p.wide { grid-column: 1 / -1; margin: 0; }
+.fields p[hidden] { display: none; }
+select:disabled { opacity: .55; cursor: not-allowed; }

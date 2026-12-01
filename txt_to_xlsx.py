@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Convert the Notepad++ troubleshooting text (PD .txt) into data/troubleshooting.xlsx.
+"""Convert the Notepad++ troubleshooting text (PD .txt) into troubleshooting.xlsx.
 
 Usage:
-    python3 tools/txt_to_xlsx.py "PD .txt" data/troubleshooting.xlsx
+    python3 txt_to_xlsx.py "PD .txt" troubleshooting.xlsx
 
 Input format (what the text file already uses):
     ---------------------------------- Symptom name      (>= 20 dashes = new symptom)
