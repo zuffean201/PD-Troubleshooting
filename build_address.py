@@ -8,6 +8,16 @@ import sys
 
 import openpyxl
 
+DISTRICT_TYPE_EN = {
+    "เขต": "Khet",
+    "อำเภอ": "Amphoe",
+}
+
+SUBDISTRICT_TYPE_EN = {
+    "แขวง": "Khwaeng",
+    "ตำบล": "Tambon",
+}
+
 ws = openpyxl.load_workbook(sys.argv[1], read_only=True)["Address"]
 hdr = None
 prov = {}  # name -> {"n", "e", "d": {name: {...}}}
@@ -17,12 +27,16 @@ for row in ws.iter_rows(values_only=True):
         hdr = list(row)
         continue
     r = dict(zip(hdr, ["" if v is None else str(v).strip() for v in row]))
-    if not r["Province (EN)"] or not r["Subdistrict (EN)"]:
+    prov_en = r.get("Province (EN)") or r.get("Province", "")
+    dist_en = r.get("District (EN)") or r.get("District", "")
+    subdist_en = r.get("Subdistrict (EN)") or r.get("Subdistrict", "")
+    if not prov_en or not subdist_en:
         continue
-    p = prov.setdefault(r["Province (EN)"], {"n": r["Province (EN)"], "e": r["Province (EN)"], "d": {}})
-    d = p["d"].setdefault(r["District (EN)"], {"n": r["District (EN)"], "t": r["District Type"],
-                                               "st": r["Subdistrict Type"], "s": []})
-    d["s"].append([r["Subdistrict (EN)"], r["Postcode"]])
+    dist_type = DISTRICT_TYPE_EN.get(r.get("District Type", ""), r.get("District Type", ""))
+    subdist_type = SUBDISTRICT_TYPE_EN.get(r.get("Subdistrict Type", ""), r.get("Subdistrict Type", ""))
+    p = prov.setdefault(prov_en, {"n": prov_en, "e": prov_en, "d": {}})
+    d = p["d"].setdefault(dist_en, {"n": dist_en, "t": dist_type, "st": subdist_type, "s": []})
+    d["s"].append([subdist_en, r.get("Postcode", "")])
     count += 1
 out = [{"n": p["n"], "e": p["e"], "d": list(p["d"].values())} for p in prov.values()]
 with open(sys.argv[2], "w", encoding="utf-8") as f:
