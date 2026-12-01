@@ -82,7 +82,6 @@
     const v = function (x) { return (x || '').trim(); };
     const c = s.customer, m = s.machine;
     const L = [];
-    L.push('CONTACT ID: ' + v(c.contactId));
     L.push('CUSTOMER NAME: ' + v(c.name));
     L.push('CONTACT NUMBER: ' + v(c.phone));
     L.push('ALTERNATIVE: ' + (v(c.alt) || 'N'));
