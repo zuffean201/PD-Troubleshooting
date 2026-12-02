@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'v2026-12-02d';
+  const VERSION = 'v2026-12-02e';
 
   /* ---------- text polish: spelling and capital letters for everything shown / put in the case note ---------- */
 
@@ -161,7 +161,7 @@
     const L = [
       'Customer Name: ' + v(c.name),
       'Contact Number: ' + v(c.phone),
-      'Alternative: ' + (v(c.alt) || 'N/A'),
+      'Alternative: ' + (v(c.alt) || 'N'),
       'Email: ' + v(c.email),
       'Complete Address: ' + addressText(c, s.addr),
       '',
@@ -188,10 +188,63 @@
     return L.concat(body.length ? body : ['-']).join('\n');
   }
 
+
+  /* ---------- keep manual edits of the case note while it keeps updating (3-way line merge) ---------- */
+
+  // changes of `other` compared with `base`: [{s, e, lines}] = base[s..e) replaced by lines
+  function hunks(base, other) {
+    const n = base.length, m = other.length;
+    const d = [];
+    for (let i = 0; i <= n; i++) d.push(new Array(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) {
+        d[i][j] = base[i] === other[j] ? d[i + 1][j + 1] + 1 : Math.max(d[i + 1][j], d[i][j + 1]);
+      }
+    }
+    const out = [];
+    let i = 0, j = 0, cur = null;
+    const flush = function () { if (cur) { out.push(cur); cur = null; } };
+    while (i < n || j < m) {
+      if (i < n && j < m && base[i] === other[j]) { flush(); i++; j++; continue; }
+      if (!cur) cur = { s: i, e: i, lines: [] };
+      if (j < m && (i >= n || d[i][j + 1] >= d[i + 1][j])) { cur.lines.push(other[j]); j++; }
+      else { i++; cur.e = i; }
+    }
+    flush();
+    return out;
+  }
+
+  // base = note as last generated, mine = note in the box (maybe edited), theirs = note generated now.
+  // Keeps the user's edits and adds what changed in the fields. If both changed the same line, the new data wins.
+  function mergeNote(base, mine, theirs) {
+    if (mine === base) return theirs;
+    if (theirs === base) return mine;
+    const B = base.split('\n');
+    const A = hunks(B, mine.split('\n')), T = hunks(B, theirs.split('\n'));
+    const out = [];
+    let pos = 0, ia = 0, it = 0;
+    const apply = function (h) {
+      while (pos < h.s) out.push(B[pos++]);
+      h.lines.forEach(function (x) { out.push(x); });
+      if (h.e > pos) pos = h.e;
+    };
+    while (ia < A.length || it < T.length) {
+      const a = A[ia], t = T[it];
+      if (!t) { apply(a); ia++; continue; }
+      if (!a) { apply(t); it++; continue; }
+      const insA = a.s === a.e, insT = t.s === t.e;
+      if (insA && insT && a.s === t.s) { apply(a); apply(t); ia++; it++; continue; }   // both added lines at the same place: keep both
+      if (a.s < t.e && t.s < a.e) { ia++; continue; }                                   // same lines changed twice: new data wins
+      if (a.s < t.s || (a.s === t.s && insA)) { apply(a); ia++; } else { apply(t); it++; }
+    }
+    while (pos < B.length) out.push(B[pos++]);
+    return out.join('\n');
+  }
+
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
       buildModel: buildModel, buildNote: buildNote, resultLabel: resultLabel, stepLines: stepLines,
-      addressText: addressText, polish: polish, CHOICES: CHOICES,
+      addressText: addressText, polish: polish, mergeNote: mergeNote, CHOICES: CHOICES,
     };
   }
   if (typeof document === 'undefined') return;
@@ -367,7 +420,7 @@
 
   function init() {
     let model = [];
-    let noteDirty = false;      // the note was edited by hand: do not overwrite it until "Regenerate"
+    let lastNote = '';          // the note as last generated; hand edits are merged with each new version
     let problemDirty = false;   // the problem description was typed by hand: stop filling it from the symptoms
     const state = freshState();
 
@@ -400,10 +453,12 @@
       });
     }
     function updateNote() {
-      if (!noteDirty) $('note').value = buildNote(noteState());
+      const box = $('note');
+      const gen = buildNote(noteState());
+      box.value = mergeNote(lastNote, box.value, gen);   // keeps what was typed in the note and still adds new data
+      lastNote = gen;
     }
-    $('note').addEventListener('input', function () { noteDirty = true; });
-    $('regenNote').addEventListener('click', function () { noteDirty = false; updateNote(); });
+    $('regenNote').addEventListener('click', function () { $('note').value = ''; lastNote = ''; updateNote(); });
     $('copyNote').addEventListener('click', function () {
       const b = $('copyNote');
       copyText($('note').value).then(function () { flash(b, 'Copied'); }, function () { flash(b, 'Copy failed'); });
@@ -783,7 +838,8 @@
       const fresh = freshState();
       Object.keys(fresh).forEach(function (k) { state[k] = fresh[k]; });
       resetAddress();
-      noteDirty = false;
+      $('note').value = '';
+      lastNote = '';
       problemDirty = false;
       renderPickers();
       renderSteps();
