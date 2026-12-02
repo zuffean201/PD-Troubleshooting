@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'v2026-12-02f';
+  const VERSION = 'v2026-12-02g';
 
   /* ---------- text polish: spelling and capital letters for everything shown / put in the case note ---------- */
 
@@ -440,6 +440,86 @@
     };
   }
 
+  /* Multi-select type-to-search box: chosen items show as chips with a remove (x) button.
+   * opts.items()    -> [{label, value, hay?, meta?}]  items still available
+   * opts.chips()    -> [{label, key}]                 items already chosen
+   * opts.onAdd(it), opts.onRemove(key) (return false to refuse)
+   */
+  function tagbox(opts) {
+    const id = 'tb' + (++comboSeq);
+    const chipsEl = el('span', { class: 'chips' });
+    const input = el('input', {
+      type: 'text', class: 'tag-input', role: 'combobox', autocomplete: 'off', spellcheck: 'false',
+      'aria-expanded': 'false', 'aria-controls': id + '-list', placeholder: opts.placeholder || 'Select or search options',
+    });
+    const box = el('div', { class: 'tagbox' }, [chipsEl, input, el('span', { class: 'chev', text: '▾' })]);
+    const list = el('ul', { class: 'combo-list', role: 'listbox', id: id + '-list', hidden: '' });
+    const wrap = el('div', { class: 'combo' }, [box, list]);
+    let shown = [], hi = 0, isOpen = false;
+
+    function renderChips() {
+      chipsEl.textContent = '';
+      opts.chips().forEach(function (c) {
+        const x = el('button', { type: 'button', class: 'chip-x', text: '×', title: 'Remove', 'aria-label': 'Remove ' + c.label, tabindex: '-1' });
+        x.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        x.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (opts.onRemove(c.key) !== false) refresh();
+        });
+        chipsEl.appendChild(el('span', { class: 'chip' }, [el('span', { text: c.label }), x]));
+      });
+      input.placeholder = opts.chips().length ? '' : (opts.placeholder || 'Select or search options');
+    }
+    function matches() {
+      const items = opts.items(), q = input.value.trim().toLowerCase();
+      if (!q) return items;
+      const starts = [], rest = [];
+      items.forEach(function (it) {
+        if ((it.label + ' ' + (it.hay || '')).toLowerCase().indexOf(q) < 0) return;
+        (it.label.toLowerCase().indexOf(q) === 0 ? starts : rest).push(it);
+      });
+      return starts.concat(rest);
+    }
+    function render() {
+      shown = matches();
+      list.textContent = '';
+      if (!shown.length) { list.appendChild(el('li', { class: 'combo-empty', text: opts.items().length ? 'No match' : 'All options selected' })); return; }
+      if (hi >= shown.length) hi = shown.length - 1;
+      if (hi < 0) hi = 0;
+      shown.forEach(function (it, i) {
+        const li = el('li', { role: 'option', class: 'combo-opt' + (i === hi ? ' hi' : '') },
+          [el('span', { text: it.label }), it.meta ? el('span', { class: 'meta', text: it.meta }) : null]);
+        li.addEventListener('mousedown', function (e) { e.preventDefault(); choose(it); });
+        list.appendChild(li);
+      });
+      const h = list.children[hi];
+      if (h && h.scrollIntoView) h.scrollIntoView({ block: 'nearest' });
+    }
+    function open() { isOpen = true; list.hidden = false; input.setAttribute('aria-expanded', 'true'); hi = 0; render(); }
+    function close() { isOpen = false; list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.value = ''; }
+    function choose(it) { opts.onAdd(it); input.value = ''; hi = 0; refresh(); input.focus(); }
+    function refresh() { renderChips(); if (isOpen) render(); }
+
+    list.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    box.addEventListener('mousedown', function (e) { if (e.target !== input) { e.preventDefault(); input.focus(); } });
+    input.addEventListener('focus', open);
+    input.addEventListener('click', function () { if (!isOpen) open(); });
+    input.addEventListener('input', function () { if (!isOpen) open(); hi = 0; render(); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (!isOpen) open(); else { hi = Math.min(shown.length - 1, hi + 1); render(); } }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); if (!isOpen) open(); else { hi = Math.max(0, hi - 1); render(); } }
+      else if (e.key === 'Enter') { if (isOpen && shown[hi]) { e.preventDefault(); choose(shown[hi]); } }
+      else if (e.key === 'Escape') { close(); }
+      else if (e.key === 'Backspace' && !input.value) {
+        const c = opts.chips();
+        if (c.length && opts.onRemove(c[c.length - 1].key) !== false) refresh();
+      }
+    });
+    input.addEventListener('blur', close);
+    renderChips();
+    return { el: wrap, refresh: refresh, input: input };
+  }
+
   // input id -> [state group, key]
   const BIND = {
     channel: ['case', 'channel'], caseNo: ['case', 'no'], agent: ['case', 'agent'],
@@ -455,7 +535,6 @@
     let problemDirty = false;   // the problem description was typed by hand: stop filling it from the symptoms
     const state = freshState();
 
-    function newSlot() { return { idx: -1, results: {} }; }
     function freshState() {
       return {
         case: { channel: '', no: '', agent: '', time: '' },
@@ -463,7 +542,7 @@
         machine: { serial: '', mtm: '', model: '', warranty: '' },
         addr: { province: '', district: '', sub: '', zip: '' },
         problem: '',
-        slots: [newSlot()],     // one slot per symptom: {idx: index in model or -1, results}
+        slots: [],     // one slot per symptom: {idx: index in model or -1, results}
       };
     }
     function hasResults(slot) {
@@ -632,10 +711,10 @@
       updateNote();
     });
 
-    /* --- symptoms: one type-to-search box per symptom --- */
-    function symptomItems(slot) {
+    /* --- symptoms: one multi-select box, each chosen symptom is a chip --- */
+    function symptomItems() {
       const used = {};
-      state.slots.forEach(function (sl) { if (sl !== slot && sl.idx >= 0) used[sl.idx] = true; });
+      state.slots.forEach(function (sl) { used[sl.idx] = true; });
       const out = [];
       model.forEach(function (sym, i) {
         if (!used[i]) out.push({ label: sym.title, hay: sym.name, meta: sym.steps.length + ' steps', value: i });
@@ -643,51 +722,30 @@
       return out;
     }
 
-    function onSymptom(slot, it) {
-      const idx = it ? it.value : -1;
-      if (idx === slot.idx) return;
-      if (hasResults(slot) && !confirm('Changing the symptom clears the step results of this symptom. Continue?')) return false;
-      slot.idx = idx;
-      slot.results = {};
-      syncProblem();
-      renderSteps();
-      updateNote();
-    }
-
-    function removeSlot(slot) {
-      if (hasResults(slot) && !confirm('Remove this symptom and its step results?')) return;
-      if (state.slots.length > 1) state.slots.splice(state.slots.indexOf(slot), 1);
-      else { slot.idx = -1; slot.results = {}; }
-      syncProblem();
-      renderPickers();
-      renderSteps();
-      updateNote();
-    }
-
-    function renderPickers() {
-      const box = $('symptomPickers');
-      box.textContent = '';
-      state.slots.forEach(function (slot, n) {
-        const cb = combobox({
-          placeholder: model.length ? 'Type to search symptom' : 'Loading…',
-          items: function () { return symptomItems(slot); },
-          onSelect: function (it) { return onSymptom(slot, it); },
-        });
-        if (model[slot.idx]) cb.set({ label: model[slot.idx].title, value: slot.idx });
-        const rm = el('button', {
-          type: 'button', class: 'rm', text: '×', title: 'Remove this symptom', 'aria-label': 'Remove symptom ' + (n + 1),
-        });
-        rm.addEventListener('click', function () { removeSlot(slot); });
-        box.appendChild(el('div', { class: 'picker' }, [el('span', { class: 'lbl', text: 'Symptom ' + (n + 1) }), cb.el, rm]));
-      });
-    }
-
-    $('addSymptom').addEventListener('click', function () {
-      let n = state.slots.findIndex(function (sl) { return sl.idx < 0; });   // reuse an empty box instead of adding another
-      if (n < 0) { state.slots.push(newSlot()); n = state.slots.length - 1; renderPickers(); }
-      const inputs = $('symptomPickers').querySelectorAll('.combo-input');
-      if (inputs[n]) inputs[n].focus();
+    const symBox = tagbox({
+      placeholder: 'Select or search options',
+      items: symptomItems,
+      chips: function () {
+        return state.slots.filter(function (sl) { return model[sl.idx]; })
+          .map(function (sl) { return { label: model[sl.idx].title, key: sl.idx }; });
+      },
+      onAdd: function (it) {
+        state.slots.push({ idx: it.value, results: {} });
+        syncProblem();
+        renderSteps();
+        updateNote();
+      },
+      onRemove: function (key) {
+        const slot = state.slots.find(function (sl) { return sl.idx === key; });
+        if (!slot) return;
+        if (hasResults(slot) && !confirm('Remove this symptom and its step results?')) return false;
+        state.slots.splice(state.slots.indexOf(slot), 1);
+        syncProblem();
+        renderSteps();
+        updateNote();
+      },
     });
+    $('symptomBox').appendChild(symBox.el);
 
     /* --- steps: one section per chosen symptom --- */
     function renderSteps() {
@@ -825,10 +883,10 @@
         throw new Error('No symptoms found. The sheet "Steps" needs the columns: Symptom, Step No, Step, Type, Detail, Note.');
       }
       model = m;
-      state.slots = [newSlot()];
+      state.slots = [];
       clearError();
       setStatus(model.length + ' symptoms · ' + label + ' · ' + VERSION);
-      renderPickers();
+      symBox.refresh();
       renderSteps();
       syncProblem();
       updateNote();
@@ -869,7 +927,7 @@
           setStatus('No database loaded · ' + VERSION);
           showError('Could not load the database (data.js and troubleshooting.xlsx are missing). ' +
             'Upload all project files to the same GitHub repo folder, or use “Load Excel…”.');
-          renderPickers();
+          symBox.refresh();
         });
     }
 
@@ -882,7 +940,7 @@
     });
 
     /* --- new call --- */
-    $('clearAll').addEventListener('click', function () {
+    function clearCase() {
       if (!confirm('Clear everything for a new case? (Agent Name stays)')) return;
       Object.keys(BIND).forEach(function (id) { if (id !== 'agent' && $(id)) $(id).value = ''; });   // Agent Name stays
       $('problem').value = '';
@@ -894,13 +952,15 @@
       $('note').value = '';
       lastNote = '';
       problemDirty = false;
-      renderPickers();
+      symBox.refresh();
       renderSteps();
       updateNote();
-    });
+    }
+    $('clearAll').addEventListener('click', clearCase);
+    $('clearCase').addEventListener('click', clearCase);
 
     resetAddress();
-    renderPickers();
+    symBox.refresh();
     updateNote();
     loadDefault();
   }

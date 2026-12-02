@@ -18,7 +18,7 @@
         Load Excel…
         <input id="fileInput" type="file" accept=".xlsx,.xls" hidden>
       </label>
-      <button id="clearAll" class="btn danger" type="button">New call (clear all)</button>
+      <button id="clearAll" class="btn danger" type="button">Clear case (new case)</button>
     </div>
   </header>
 
@@ -27,7 +27,7 @@
   <main class="grid">
     <div class="col">
       <section class="card" id="caseCard">
-        <h2>Case title</h2>
+        <div class="card-head"><h2>Case title</h2><button id="clearCase" class="btn danger small" type="button" title="Clear everything for a new case (Agent Name stays)">Clear case</button></div>
         <div class="fields">
           <label>Channel
             <select id="channel">
@@ -83,11 +83,12 @@
     <div class="col">
       <section class="card" id="problemCard">
         <h2>Symptom select</h2>
-        <label class="wide">Problem description
-          <input id="problem" autocomplete="off" placeholder="Filled from the symptoms below, then edit if needed">
-        </label>
-        <div id="symptomPickers" class="pickers"></div>
-        <button id="addSymptom" class="btn ghost small" type="button">+ Add symptom</button>
+        <div class="symrow">
+          <div class="field"><span class="lbl">Reported Symptom</span><div id="symptomBox"></div></div>
+          <label>Problem description
+            <input id="problem" autocomplete="off" placeholder="Filled from the symptoms, then edit if needed">
+          </label>
+        </div>
       </section>
 
       <section class="card" id="stepsCard">
