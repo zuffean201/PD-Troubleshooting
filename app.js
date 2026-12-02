@@ -300,7 +300,7 @@
       $('subdistrictLabel').textContent = bkk === null ? 'Subdistrict' : bkk ? 'Subdistrict (Khwaeng)' : 'Subdistrict (Tambon)';
     }
     function fillProvinceList() {
-      const list = document.getElementById('proviceLis');
+      const list = document.getElementById('proviceList');
       if (!list || typeof provinces === 'undefined') return;
 
       list.innerHTML = provinces
@@ -336,7 +336,7 @@
         fillSelect($('subdistrict'), [], true);
         fillSelect($('postcode'), [], true);
         setAddrLabels(null);
-        updatenote();
+        updateNote();
         return;
       }
         
