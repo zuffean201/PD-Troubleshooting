@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'v2026-12-02g';
+  const VERSION = 'v2026-12-02h';
 
   /* ---------- text polish: spelling and capital letters for everything shown / put in the case note ---------- */
 
@@ -170,7 +170,6 @@
       'Alternative: ' + (v(c.alt) || 'N'),
       'Email: ' + v(c.email),
       'Complete Address: ' + addressText(c, s.addr),
-      'APOS Eligibility:', 
       '',
       'Serial Number: ' + v(m.serial).toUpperCase(),
       'MTM: ' + v(m.mtm).toUpperCase(),
@@ -571,9 +570,93 @@
       lastNote = gen;
     }
     $('regenNote').addEventListener('click', function () { $('note').value = ''; lastNote = ''; updateNote(); });
-    $('copyNote').addEventListener('click', function () {
+    /* --- optional log file: every Copy also appends the note to a text file the agent picked (Chrome / Edge) ---
+     * The browser asks the agent to choose the file once; the page can never open any other path.
+     * Only the file handle is remembered (IndexedDB), never the note text. */
+    const LOG_SEP = '\r\n' + '='.repeat(60) + '\r\n';
+    let logHandle = null, lastLogged = '';
+    const logOk = typeof window.showOpenFilePicker === 'function';
+
+    function idb(mode, fn) {
+      return new Promise(function (resolve, reject) {
+        const open = indexedDB.open('pd-troubleshooter', 1);
+        open.onupgradeneeded = function () { open.result.createObjectStore('kv'); };
+        open.onerror = function () { reject(open.error); };
+        open.onsuccess = function () {
+          try {
+            const tx = open.result.transaction('kv', mode);
+            const req = fn(tx.objectStore('kv'));
+            tx.oncomplete = function () { resolve(req && req.result); };
+            tx.onerror = function () { reject(tx.error); };
+          } catch (e) { reject(e); }
+        };
+      });
+    }
+    function logStatus(msg) { $('logStatus').textContent = msg; }
+    function paintLog() {
+      $('logStop').hidden = !logHandle;
+      $('logChoose').textContent = logHandle ? 'Change log file' : 'Choose log file';
+      logStatus(logHandle ? 'Log file: ' + logHandle.name + ' (each Copy adds the note to the end of this file)'
+                          : 'Log file: not set (optional)');
+    }
+    async function logPermission(ask) {
+      const opt = { mode: 'readwrite' };
+      if ((await logHandle.queryPermission(opt)) === 'granted') return true;
+      return ask && (await logHandle.requestPermission(opt)) === 'granted';
+    }
+    async function appendLog(text) {
+      const file = await logHandle.getFile();
+      const w = await logHandle.createWritable({ keepExistingData: true });
+      await w.seek(file.size);
+      await w.write((file.size ? LOG_SEP : '') + text.replace(/\r?\n/g, '\r\n') + '\r\n');
+      await w.close();
+    }
+
+    if (logOk) {
+      try {
+        idb('readonly', function (s) { return s.get('logHandle'); }).then(function (h) {
+          if (h) { logHandle = h; paintLog(); }
+        }).catch(function () { /* no saved handle */ });
+      } catch (e) { /* IndexedDB not available */ }
+      $('logChoose').addEventListener('click', async function () {
+        try {
+          const picked = await window.showOpenFilePicker({
+            multiple: false, startInDirectory: 'downloads',
+            types: [{ description: 'Text file', accept: { 'text/plain': ['.txt', '.log'] } }],
+          });
+          logHandle = picked[0];
+          lastLogged = '';
+          if (!(await logPermission(true))) { logHandle = null; logStatus('Log file: write permission was not given'); return; }
+          try { idb('readwrite', function (s) { return s.put(logHandle, 'logHandle'); }).catch(function () { /* not remembered */ }); } catch (e) { /* not remembered */ }
+          paintLog();
+        } catch (e) { /* the picker was cancelled */ }
+      });
+      $('logStop').addEventListener('click', function () {
+        logHandle = null;
+        try { idb('readwrite', function (s) { return s.delete('logHandle'); }).catch(function () {}); } catch (e) { /* ignore */ }
+        paintLog();
+      });
+      paintLog();
+    } else {
+      $('logChoose').hidden = true;
+      logStatus('Log file: needs Chrome or Edge');
+    }
+
+    $('copyNote').addEventListener('click', async function () {
       const b = $('copyNote');
-      copyText($('note').value).then(function () { flash(b, 'Copied'); }, function () { flash(b, 'Copy failed'); });
+      const text = $('note').value;
+      const perm = logHandle ? logPermission(true) : null;        // asked right away, while the click is still fresh
+      let copied = true;
+      try { await copyText(text); } catch (e) { copied = false; }
+      let msg = copied ? 'Copied' : 'Copy failed';
+      if (logHandle) {
+        try {
+          if (text === lastLogged) msg += ' (already in log)';
+          else if (await perm) { await appendLog(text); lastLogged = text; msg += ' + logged'; }
+          else msg += ' (log: no permission)';
+        } catch (e) { msg += ' (log failed)'; logStatus('Log file: could not write (' + (e && e.name || 'error') + ')'); }
+      }
+      flash(b, msg);
     });
 
     /* --- case title: time stamp, agent name (kept between calls; it is not customer data) --- */

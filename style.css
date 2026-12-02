@@ -185,3 +185,7 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .chip-x { font: inherit; font-size: 16px; line-height: 1; border: 0; background: transparent; color: var(--bad); cursor: pointer; padding: 0 4px; border-radius: 4px; }
 .chip-x:hover { background: var(--bad-soft); }
 .tag-input { flex: 1 1 140px; width: auto; min-width: 120px; border: 0; background: transparent; padding: 4px 2px; outline: none !important; }
+
+.logbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 8px; }
+.logbar .small-text { margin: 0; flex: 1 1 220px; }
+.logbar [hidden] { display: none; }
