@@ -39,9 +39,9 @@
 
 | Type | ปุ่มที่แสดง |
 |---|---|
-| action / command | Works fine, Still persists, No device for test, Not available, Customer refused, Monitor |
+| action / command | Works fine, Still persists, No device for test, Not available, Refuse, Monitor |
 | question | Yes, No |
-| confirm | Confirmed, Not confirmed, Customer acknowledged |
+| confirm | Confirmed, Not confirmed, Customer ack |
 | request | Received, Waiting for customer |
 | respond | Respond, Not respond |
 | light | ON, OFF |

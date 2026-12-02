@@ -47,16 +47,17 @@
   /* ---------- pure logic (also used by the node test) ---------- */
 
   // [key, label, tone] — tone only affects the button colour. Types and buttons follow the README sheet of the Excel.
+  const VERSION = 'v2026-12-02c';
   const ACTION = [
     ['fixed', 'Works fine', 'good'], ['persist', 'Still persists', 'bad'],
     ['nodevice', 'No device for test', ''], ['unavailable', 'Not available', ''],
-    ['refuse', 'Customer refused', ''], ['monitor', 'Monitor', ''],
+    ['refuse', 'Refuse', ''], ['monitor', 'Monitor', ''],
   ];
   const CHOICES = {
     action:   ACTION,
     command:  ACTION,
     question: [['yes', 'Yes', ''], ['no', 'No', '']],
-    confirm:  [['yes', 'Confirmed', 'good'], ['no', 'Not confirmed', 'bad'], ['ack', 'Customer acknowledged', '']],
+    confirm:  [['yes', 'Confirmed', 'good'], ['no', 'Not confirmed', 'bad'], ['ack', 'Customer ack', '']],
     request:  [['received', 'Received', 'good'], ['waiting', 'Waiting for customer', '']],
     respond:  [['yes', 'Respond', 'good'], ['no', 'Not respond', 'bad']],
     light:    [['on', 'ON', ''], ['off', 'OFF', '']],
@@ -114,14 +115,14 @@
     return out;
   }
 
-  // "99/1 Tha Phae Rd., Si Phum Subdistrict, Mueang Chiang Mai District, Chiang Mai 50200"
+  // "11/11, Tha Thong Mai, Kanchanadit, Surat Thani 84290"
   function addressText(c, a) {
     const v = function (x) { return (x || '').trim(); };
     a = a || {};
     const parts = [];
     if (v(c.address)) parts.push(v(c.address).replace(/\s*\n\s*/g, ' '));
-    if (a.sub) parts.push(a.sub + ' Subdistrict');
-    if (a.district) parts.push(a.district + ' District');
+    if (a.sub) parts.push(a.sub);
+    if (a.district) parts.push(a.district);
     const prov = [a.province, a.zip].filter(Boolean).join(' ');
     if (prov) parts.push(prov);
     return parts.join(', ');
@@ -132,20 +133,22 @@
     const c = s.customer, m = s.machine;
     const warranty = [v(m.warranty), v(m.wtype)].filter(Boolean).join(' / ');
     const L = [
-      'Customer Name: ' + v(c.name),
-      'Contact Number: ' + v(c.phone),
-      'Alternative: ' + (v(c.alt) || 'N'),
-      'Email: ' + v(c.email),
-      'Complete Address: ' + addressText(c, s.addr),
+      'CUSTOMER NAME: ' + v(c.name),
+      'CONTACT NUMBER: ' + v(c.phone),
+      'ALTERNATIVE: ' + (v(c.alt) || 'N'),
+      'EMAIL: ' + v(c.email),
+      'COMPLETE ADDRESS: ' + addressText(c, s.addr),
       '',
-      'Serial Number: ' + v(m.serial).toUpperCase(),
+      'SERIAL: ' + v(m.serial).toUpperCase(),
       'MTM: ' + v(m.mtm).toUpperCase(),
-      'Model: ' + v(m.model),
-      'Warranty Status (OOW/IW): ' + warranty,
+      'MODEL: ' + v(m.model),
+      'WARRANTY STATUS (OOW/IW): ' + warranty,
+      'Start date: ' + v(m.wstart),
+      'End date: ' + v(m.wend),
       '',
-      'Problem Descripstion: ' + v(s.problem),
+      'PROBLEM DESCRIPTION: ' + v(s.problem),
       '',
-      'Troubleshoot Note:',
+      'TROUBLESHOOT NOTES:',
     ];
     const steps = [];
     if (symptom) {
@@ -296,26 +299,14 @@
       });
     }
     function setAddrLabels(bkk) {
-      $('districtLabel').textContent = bkk === null ? 'District' : bkk ? 'District (Khet)' : 'District (Amphoe)';
-      $('subdistrictLabel').textContent = bkk === null ? 'Subdistrict' : bkk ? 'Subdistrict (Khwaeng)' : 'Subdistrict (Tambon)';
+      $('districtLabel').textContent = bkk === null ? 'District (Amphoe / Khet)' : bkk ? 'District (Khet)' : 'District (Amphoe)';
+      $('subdistrictLabel').textContent = bkk === null ? 'Subdistrict (Tambon / Khwaeng)' : bkk ? 'Subdistrict (Khwaeng)' : 'Subdistrict (Tambon)';
     }
-    function fillProvinceList() {
-      const list = document.getElementById('proviceLis');
-      if (!list || typeof provinces === 'undefined') return;
 
-      list.innerHTML = provinces
-      .map(function (p) {
-        return '<option value="' + p.n + '"></option>';
-      })
-      .join('');
-    }
-    
     function resetAddress() {
       state.addr = { province: '', district: '', sub: '', zip: '' };
       districts = []; subs = [];
-      $('province').value = '';
-      fillProvinceList();
-      //fillSelect($('province'), provinces.map(function (p) { return p.n; }), !provinces.length);
+      fillSelect($('province'), provinces.map(function (p) { return p.n; }), !provinces.length);
       fillSelect($('district'), [], true);
       fillSelect($('subdistrict'), [], true);
       fillSelect($('postcode'), [], true);
@@ -323,24 +314,8 @@
       $('addrHint').hidden = provinces.length > 0;
     }
 
-    $('province').addEventListener('change','input', function () {
-      const val = this.value.trim();
-      const prov = provinces.find(function (p) {
-        return p.n.toLowerCase() === val.toLowerCase();
-      });
-
-      if (!prov) {
-        state.addr = { province: '', district: '', sub: '', zip: '' };
-        districts = []; subs = [];
-        fillSelect($('district'), [], true);
-        fillSelect($('subdistrict'), [], true);
-        fillSelect($('postcode'), [], true);
-        setAddrLabels(null);
-        updatenote();
-        return;
-      }
-        
-      //const prov = provinces[$('province').value];
+    $('province').addEventListener('change', function () {
+      const prov = provinces[$('province').value];
       state.addr = { province: prov ? prov.n : '', district: '', sub: '', zip: '' };
       subs = [];
       districts = prov ? prov.d.slice().sort(function (a, b) { return collator.compare(a.n, b.n); }) : [];
@@ -548,7 +523,7 @@
       state.results = {};
       state.problem = $('problem').value;
       clearError();
-      setStatus(model.length + ' symptoms · ' + label);
+      setStatus(model.length + ' symptoms · ' + label + ' · ' + VERSION);
       renderList();
       renderSteps();
       updateNote();
