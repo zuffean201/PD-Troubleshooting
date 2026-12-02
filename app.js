@@ -170,6 +170,7 @@
       'Alternative: ' + (v(c.alt) || 'N'),
       'Email: ' + v(c.email),
       'Complete Address: ' + addressText(c, s.addr),
+      'APOS Eligibility:', 
       '',
       'Serial Number: ' + v(m.serial).toUpperCase(),
       'MTM: ' + v(m.mtm).toUpperCase(),
