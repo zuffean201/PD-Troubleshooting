@@ -299,8 +299,8 @@
       $('districtLabel').textContent = bkk === null ? 'District' : bkk ? 'District (Khet)' : 'District (Amphoe)';
       $('subdistrictLabel').textContent = bkk === null ? 'Subdistrict' : bkk ? 'Subdistrict (Khwaeng)' : 'Subdistrict (Tambon)';
     }
-    function fillProvinceList() {
-      const list = document.getElementById('proviceList');
+  function fillProvinceList() {
+      const list = document.getElementById('provinceList');
       if (!list || typeof provinces === 'undefined') return;
 
       list.innerHTML = provinces
@@ -339,6 +339,16 @@
         updateNote();
         return;
       }
+
+      state.addr = { province: prov ? prov.n : '', district: '', sub: '', zip: '' };
+      subs = [];
+      districts = prov ? prov.d.slice().sort(function (a, b) { return collator.compare(a.n, b.n); }) : [];
+      fillSelect($('district'), makeLabels(districts, function (d) { return d.n; }, function (d) { return d.s[0][1]; }), !districts.length);
+      fillSelect($('subdistrict'), [], true);
+      fillSelect($('postcode'), [], true);
+      setAddrLabels(prov ? prov.n === 'Bangkok' : null);
+      updateNote();
+    });
         
       //const prov = provinces[$('province').value];
       state.addr = { province: prov ? prov.n : '', district: '', sub: '', zip: '' };
