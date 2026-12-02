@@ -6,6 +6,8 @@
 (function (root) {
   'use strict';
 
+  const VERSION = 'v2026-12-02d';
+
   /* ---------- text polish: spelling and capital letters for everything shown / put in the case note ---------- */
 
   // misspelled words in the database (whole word, may contain "-")
@@ -47,7 +49,6 @@
   /* ---------- pure logic (also used by the node test) ---------- */
 
   // [key, label, tone] — tone only affects the button colour. Types and buttons follow the README sheet of the Excel.
-  const VERSION = 'v2026-12-02b';
   const ACTION = [
     ['fixed', 'Works fine', 'good'], ['persist', 'Still persists', 'bad'],
     ['nodevice', 'No device for test', ''], ['unavailable', 'Not available', ''],
@@ -115,23 +116,48 @@
     return out;
   }
 
-  // "99/1 Tha Phae Rd., Si Phum Subdistrict, Mueang Chiang Mai District, Chiang Mai 50200"
+  // "11/11, Tha Thong Mai, Kanchanadit, Surat Thani 84290"
   function addressText(c, a) {
     const v = function (x) { return (x || '').trim(); };
     a = a || {};
     const parts = [];
     if (v(c.address)) parts.push(v(c.address).replace(/\s*\n\s*/g, ' '));
-    if (a.sub) parts.push(a.sub + ' Subdistrict');
-    if (a.district) parts.push(a.district + ' District');
+    if (a.sub) parts.push(a.sub);
+    if (a.district) parts.push(a.district);
     const prov = [a.province, a.zip].filter(Boolean).join(' ');
     if (prov) parts.push(prov);
     return parts.join(', ');
   }
 
-  function buildNote(s, symptom) {
+  // "- Power button light: ON" / "- Machine under ADP warranty or not? Yes" / "- Swap outlet: Still persists (note)"
+  function stepLines(symptom, results) {
+    const v = function (x) { return (x || '').trim(); };
+    const lines = [];
+    results = results || {};
+    symptom.steps.forEach(function (st, i) {
+      if (st.type === 'note') return;
+      const r = results[i];
+      if (!r) return;
+      const text = v(r.text);
+      const title = polish(st.text, true);
+      if (st.type === 'input') {
+        if (text) lines.push('- ' + title + ': ' + text);
+        return;
+      }
+      if (!r.result && !text) return;
+      const label = r.result ? resultLabel(st.type, r.result) : '';
+      let line = '- ' + title;
+      if (label) line += (/\?$/.test(title) ? ' ' : ': ') + label;
+      if (text) line += ' (' + text + ')';
+      lines.push(line);
+    });
+    return lines;
+  }
+
+  // s.symptoms = [{symptom: <model symptom> | null, results: {stepIndex: {result, text}}}]
+  function buildNote(s) {
     const v = function (x) { return (x || '').trim(); };
     const c = s.customer, m = s.machine;
-    const warranty = [v(m.warranty), v(m.wtype)].filter(Boolean).join(' / ');
     const L = [
       'Customer Name: ' + v(c.name),
       'Contact Number: ' + v(c.phone),
@@ -142,38 +168,29 @@
       'Serial Number: ' + v(m.serial).toUpperCase(),
       'MTM: ' + v(m.mtm).toUpperCase(),
       'Model: ' + v(m.model),
-      'Warranty Status (OOW/IW): ' + warranty,
+      'Warranty Status (OOW/IW): ' + v(m.warranty),
       '',
       'Problem Description: ' + v(s.problem),
       '',
       'Troubleshoot Notes:',
     ];
-    const steps = [];
-    if (symptom) {
-      symptom.steps.forEach(function (st, i) {
-        if (st.type === 'note') return;
-        const r = s.results[i];
-        if (!r) return;
-        const text = v(r.text);
-        const title = polish(st.text, true);
-        if (st.type === 'input') {
-          if (text) steps.push('- ' + title + ': ' + text);
-          return;
-        }
-        if (!r.result && !text) return;
-        const label = r.result ? resultLabel(st.type, r.result) : '';
-        let line = '- ' + title;
-        if (label) line += (/\?$/.test(title) ? ' ' : ': ') + label;
-        if (text) line += ' (' + text + ')';
-        steps.push(line);
-      });
-    }
-    return L.concat(steps.length ? steps : ['-']).join('\n');
+    // Symptom 1: name, its steps, Symptom 2: name, its steps ...
+    let n = 0;
+    const body = [];
+    (s.symptoms || []).forEach(function (sl) {
+      if (!sl.symptom) return;
+      n++;
+      body.push('Symptom ' + n + ': ' + sl.symptom.title);
+      const lines = stepLines(sl.symptom, sl.results);
+      if (lines.length) lines.forEach(function (x) { body.push(x); });
+      else body.push('-');
+    });
+    return L.concat(body.length ? body : ['-']).join('\n');
   }
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
-      buildModel: buildModel, buildNote: buildNote, resultLabel: resultLabel,
+      buildModel: buildModel, buildNote: buildNote, resultLabel: resultLabel, stepLines: stepLines,
       addressText: addressText, polish: polish, CHOICES: CHOICES,
     };
   }
@@ -213,33 +230,160 @@
     setTimeout(function () { btn.textContent = old; }, 1200);
   }
 
+  /* Type-to-search dropdown.
+   * opts.items()    -> [{label, value, hay?, meta?}]   (hay = extra text that also matches the typed words)
+   * opts.onSelect() -> called with the chosen item (or null when cleared); return false to refuse the change
+   */
+  let comboSeq = 0;
+  function combobox(opts) {
+    const id = 'cb' + (++comboSeq);
+    const input = el('input', {
+      type: 'text', class: 'combo-input', role: 'combobox', autocomplete: 'off', spellcheck: 'false',
+      'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': id + '-list',
+      placeholder: opts.placeholder || 'Type to search',
+    });
+    const list = el('ul', { class: 'combo-list', role: 'listbox', id: id + '-list', hidden: '' });
+    const wrap = el('div', { class: 'combo' }, [input, list]);
+    let selected = null, shown = [], hi = -1, isOpen = false;
+
+    function matches() {
+      const items = opts.items();
+      const q = input.value.trim().toLowerCase();
+      if (!q || (selected && q === selected.label.toLowerCase())) return items;   // nothing typed: show everything
+      const starts = [], rest = [];
+      items.forEach(function (it) {
+        if ((it.label + ' ' + (it.hay || '')).toLowerCase().indexOf(q) < 0) return;
+        (it.label.toLowerCase().indexOf(q) === 0 ? starts : rest).push(it);
+      });
+      return starts.concat(rest);
+    }
+    function render() {
+      shown = matches();
+      list.textContent = '';
+      if (!shown.length) {
+        list.appendChild(el('li', { class: 'combo-empty', text: 'No match' }));
+        input.removeAttribute('aria-activedescendant');
+        return;
+      }
+      if (hi >= shown.length) hi = shown.length - 1;
+      shown.forEach(function (it, i) {
+        const on = !!selected && selected.value === it.value;
+        const li = el('li', {
+          role: 'option', id: id + '-' + i, 'aria-selected': on ? 'true' : 'false',
+          class: 'combo-opt' + (i === hi ? ' hi' : '') + (on ? ' sel' : ''),
+        }, [el('span', { text: it.label }), it.meta ? el('span', { class: 'meta', text: it.meta }) : null]);
+        li.addEventListener('mousedown', function (e) { e.preventDefault(); choose(it); });
+        list.appendChild(li);
+      });
+      if (hi >= 0) {
+        input.setAttribute('aria-activedescendant', id + '-' + hi);
+        const h = list.children[hi];
+        if (h && h.scrollIntoView) h.scrollIntoView({ block: 'nearest' });
+      }
+    }
+    function openList(firstHi) {
+      isOpen = true;
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      hi = -1;
+      render();
+      if (firstHi !== undefined) hi = firstHi;
+      else if (selected) hi = shown.findIndex(function (it) { return it.value === selected.value; });
+      render();
+    }
+    function closeList() {
+      isOpen = false;
+      list.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+    }
+    function choose(it) {
+      const prev = selected;
+      if (opts.onSelect(it) === false) { input.value = prev ? prev.label : ''; closeList(); return; }
+      selected = it;
+      input.value = it.label;
+      closeList();
+    }
+    function clearSelection() {
+      if (!selected) return;
+      const prev = selected;
+      if (opts.onSelect(null) === false) { input.value = prev.label; return; }
+      selected = null;
+    }
+
+    list.addEventListener('mousedown', function (e) { e.preventDefault(); });   // keep focus while clicking the list / scrollbar
+    input.addEventListener('focus', function () { input.select(); openList(); });
+    input.addEventListener('click', function () { if (!isOpen) openList(); });
+    input.addEventListener('input', function () {
+      if (!isOpen) { openList(0); return; }
+      hi = 0;
+      render();
+    });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (!isOpen) { openList(); return; }
+        hi = Math.min(shown.length - 1, hi + 1);
+        render();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!isOpen) { openList(); return; }
+        hi = Math.max(0, hi - 1);
+        render();
+      } else if (e.key === 'Enter') {
+        if (!isOpen) return;
+        e.preventDefault();
+        const it = shown[hi >= 0 ? hi : (shown.length === 1 ? 0 : -1)];
+        if (it) choose(it);
+      } else if (e.key === 'Escape') {
+        input.value = selected ? selected.label : '';
+        closeList();
+      }
+    });
+    input.addEventListener('blur', function () {
+      const t = input.value.trim().toLowerCase();
+      closeList();
+      if (!t) { clearSelection(); return; }                                   // emptied the box = clear the choice
+      if (selected && t === selected.label.toLowerCase()) return;
+      const exact = opts.items().filter(function (it) { return it.label.toLowerCase() === t; });
+      if (exact.length === 1) { choose(exact[0]); return; }                   // typed the full name
+      input.value = selected ? selected.label : '';                           // otherwise go back to the last choice
+    });
+
+    return {
+      el: wrap,
+      input: input,
+      set: function (it) { selected = it || null; input.value = it ? it.label : ''; },
+      reset: function (disabled) { selected = null; input.value = ''; closeList(); input.disabled = !!disabled; },
+    };
+  }
+
   // input id -> [state group, key]
   const BIND = {
     contactName: ['customer', 'name'], contactNumber: ['customer', 'phone'], altNumber: ['customer', 'alt'],
     email: ['customer', 'email'], address: ['customer', 'address'],
     serial: ['machine', 'serial'], mtm: ['machine', 'mtm'], model: ['machine', 'model'],
-    warranty: ['machine', 'warranty'], warrantyType: ['machine', 'wtype'],
+    warranty: ['machine', 'warranty'],
   };
 
   function init() {
     let model = [];
-    let noteDirty = false;
+    let noteDirty = false;      // the note was edited by hand: do not overwrite it until "Regenerate"
+    let problemDirty = false;   // the problem description was typed by hand: stop filling it from the symptoms
     const state = freshState();
 
+    function newSlot() { return { idx: -1, results: {} }; }
     function freshState() {
       return {
         customer: { name: '', phone: '', alt: '', email: '', address: '' },
-        machine: { serial: '', mtm: '', model: '', warranty: '', wtype: '', wstart: '', wend: '' },
+        machine: { serial: '', mtm: '', model: '', warranty: '' },
         addr: { province: '', district: '', sub: '', zip: '' },
         problem: '',
-        symptomIdx: -1,
-        results: {},
+        slots: [newSlot()],     // one slot per symptom: {idx: index in model or -1, results}
       };
     }
-    function current() { return model[state.symptomIdx] || null; }
-    function hasResults() {
-      return Object.keys(state.results).some(function (k) {
-        const r = state.results[k];
+    function hasResults(slot) {
+      return Object.keys(slot.results).some(function (k) {
+        const r = slot.results[k];
         return r.result || (r.text && r.text.trim());
       });
     }
@@ -250,8 +394,13 @@
     function setStatus(msg) { $('dataStatus').textContent = msg; }
 
     /* --- case note --- */
+    function noteState() {
+      return Object.assign({}, state, {
+        symptoms: state.slots.map(function (sl) { return { symptom: model[sl.idx] || null, results: sl.results }; }),
+      });
+    }
     function updateNote() {
-      if (!noteDirty) $('note').value = buildNote(state, current());
+      if (!noteDirty) $('note').value = buildNote(noteState());
     }
     $('note').addEventListener('input', function () { noteDirty = true; });
     $('regenNote').addEventListener('click', function () { noteDirty = false; updateNote(); });
@@ -270,154 +419,207 @@
       input.addEventListener('change', handler);
     });
 
-    /* --- address dropdowns (province > district > subdistrict > postcode), English names --- */
+    /* --- address: province > district > subdistrict (type to search), postcode --- */
     const ADDR = Array.isArray(root.TH_ADDRESS) ? root.TH_ADDRESS : [];
     let collator;
     try { collator = new Intl.Collator('en'); } catch (e) { collator = { compare: function (a, b) { return a < b ? -1 : a > b ? 1 : 0; } }; }
     const provinces = ADDR.slice().sort(function (a, b) { return collator.compare(a.n, b.n); });
-    let districts = [], subs = [];
+    const provinceItems = provinces.map(function (p, i) { return { label: p.n, value: i }; });
+    let districts = [], subs = [], districtItems = [], subItems = [];
 
-    function fillSelect(sel, labels, disabled) {
-      sel.textContent = '';
-      sel.appendChild(el('option', { value: '', text: '–' }));
-      labels.forEach(function (it, i) { sel.appendChild(el('option', { value: String(i), text: it })); });
-      sel.disabled = !!disabled;
-    }
     // two entries with the same English name get the postcode (then #n) added so they can be told apart
-    function makeLabels(list, nameOf, hintOf) {
+    function makeItems(list, nameOf, hintOf) {
       const seen = {};
       list.forEach(function (x) { seen[nameOf(x)] = (seen[nameOf(x)] || 0) + 1; });
       const used = {};
-      return list.map(function (x) {
+      return list.map(function (x, i) {
         const n = nameOf(x);
         let l = seen[n] > 1 ? n + ' (' + hintOf(x) + ')' : n;
         used[l] = (used[l] || 0) + 1;
-        return used[l] > 1 ? l + ' #' + used[l] : l;
+        return { label: used[l] > 1 ? l + ' #' + used[l] : l, value: i, hay: n };
       });
     }
     function setAddrLabels(bkk) {
       $('districtLabel').textContent = bkk === null ? 'District' : bkk ? 'District (Khet)' : 'District (Amphoe)';
       $('subdistrictLabel').textContent = bkk === null ? 'Subdistrict' : bkk ? 'Subdistrict (Khwaeng)' : 'Subdistrict (Tambon)';
     }
-
-    function resetAddress() {
-      state.addr = { province: '', district: '', sub: '', zip: '' };
-      districts = []; subs = [];
-      fillSelect($('province'), provinces.map(function (p) { return p.n; }), !provinces.length);
-      fillSelect($('district'), [], true);
-      fillSelect($('subdistrict'), [], true);
-      fillSelect($('postcode'), [], true);
-      setAddrLabels(null);
-      $('addrHint').hidden = provinces.length > 0;
-    }
-
-    $('province').addEventListener('change', function () {
-      const prov = provinces[$('province').value];
-      state.addr = { province: prov ? prov.n : '', district: '', sub: '', zip: '' };
-      subs = [];
-      districts = prov ? prov.d.slice().sort(function (a, b) { return collator.compare(a.n, b.n); }) : [];
-      fillSelect($('district'), makeLabels(districts, function (d) { return d.n; }, function (d) { return d.s[0][1]; }), !districts.length);
-      fillSelect($('subdistrict'), [], true);
-      fillSelect($('postcode'), [], true);
-      setAddrLabels(prov ? prov.n === 'Bangkok' : null);
-      updateNote();
-    });
-
-    $('district').addEventListener('change', function () {
-      const d = districts[$('district').value];
-      state.addr.district = d ? d.n : '';
-      state.addr.sub = ''; state.addr.zip = '';
-      subs = d ? d.s.slice().sort(function (a, b) { return collator.compare(a[0], b[0]); }) : [];
-      fillSelect($('subdistrict'), makeLabels(subs, function (x) { return x[0]; }, function (x) { return x[1]; }), !subs.length);
-      // postcode list = every postcode used in this district (picking a subdistrict fills it in)
-      const zips = d ? Array.from(new Set(d.s.map(function (x) { return x[1]; }))).sort() : [];
+    function fillZips(zips) {
       const zsel = $('postcode');
       zsel.textContent = '';
       zsel.appendChild(el('option', { value: '', text: '–' }));
       zips.forEach(function (z) { zsel.appendChild(el('option', { value: z, text: z })); });
       zsel.disabled = !zips.length;
       if (zips.length === 1) { zsel.value = zips[0]; state.addr.zip = zips[0]; }
-      updateNote();
-    });
+    }
 
-    $('subdistrict').addEventListener('change', function () {
-      const sub = subs[$('subdistrict').value];
-      state.addr.sub = sub ? sub[0] : '';
-      if (sub) { $('postcode').value = sub[1]; state.addr.zip = sub[1]; }
-      updateNote();
+    const provCombo = combobox({
+      placeholder: 'Type to search province',
+      items: function () { return provinceItems; },
+      onSelect: function (it) {
+        const prov = it ? provinces[it.value] : null;
+        state.addr = { province: prov ? prov.n : '', district: '', sub: '', zip: '' };
+        districts = prov ? prov.d.slice().sort(function (a, b) { return collator.compare(a.n, b.n); }) : [];
+        districtItems = makeItems(districts, function (d) { return d.n; }, function (d) { return d.s[0][1]; });
+        subs = []; subItems = [];
+        distCombo.reset(!districts.length);
+        subCombo.reset(true);
+        fillZips([]);
+        setAddrLabels(prov ? prov.n === 'Bangkok' : null);
+        updateNote();
+      },
     });
+    const distCombo = combobox({
+      placeholder: 'Type to search district',
+      items: function () { return districtItems; },
+      onSelect: function (it) {
+        const d = it ? districts[it.value] : null;
+        state.addr.district = d ? d.n : '';
+        state.addr.sub = ''; state.addr.zip = '';
+        subs = d ? d.s.slice().sort(function (a, b) { return collator.compare(a[0], b[0]); }) : [];
+        subItems = makeItems(subs, function (x) { return x[0]; }, function (x) { return x[1]; });
+        subCombo.reset(!subs.length);
+        // postcode list = every postcode used in this district (picking a subdistrict fills it in)
+        fillZips(d ? Array.from(new Set(d.s.map(function (x) { return x[1]; }))).sort() : []);
+        updateNote();
+      },
+    });
+    const subCombo = combobox({
+      placeholder: 'Type to search subdistrict',
+      items: function () { return subItems; },
+      onSelect: function (it) {
+        const sub = it ? subs[it.value] : null;
+        state.addr.sub = sub ? sub[0] : '';
+        if (sub) { $('postcode').value = sub[1]; state.addr.zip = sub[1]; }
+        updateNote();
+      },
+    });
+    $('provinceCombo').appendChild(provCombo.el);
+    $('districtCombo').appendChild(distCombo.el);
+    $('subdistrictCombo').appendChild(subCombo.el);
 
     $('postcode').addEventListener('change', function () {
       state.addr.zip = $('postcode').value;
       updateNote();
     });
 
-    $('problem').addEventListener('input', function () { state.problem = $('problem').value; updateNote(); });
-
-    /* --- symptom list --- */
-    function renderList() {
-      const q = $('symptomSearch').value.trim().toLowerCase();
-      const ul = $('symptomList');
-      ul.textContent = '';
-      let shown = 0;
-      model.forEach(function (sym, i) {
-        if (q && sym.name.toLowerCase().indexOf(q) < 0 && sym.title.toLowerCase().indexOf(q) < 0) return;
-        shown++;
-        const li = el('li', {
-          role: 'option', tabindex: '0',
-          'aria-selected': i === state.symptomIdx ? 'true' : 'false',
-          class: i === state.symptomIdx ? 'active' : '',
-        }, [el('span', { text: sym.title }), el('span', { class: 'count', text: sym.steps.length + ' steps' })]);
-        const pick = function () { selectSymptom(i); };
-        li.addEventListener('click', pick);
-        li.addEventListener('keydown', function (e) {
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
-        });
-        ul.appendChild(li);
-      });
-      if (!shown) ul.appendChild(el('li', { class: 'empty', text: model.length ? 'No matching symptom' : 'No database loaded' }));
+    function resetAddress() {
+      state.addr = { province: '', district: '', sub: '', zip: '' };
+      districts = []; subs = []; districtItems = []; subItems = [];
+      provCombo.reset(!provinces.length);
+      distCombo.reset(true);
+      subCombo.reset(true);
+      fillZips([]);
+      setAddrLabels(null);
+      $('addrHint').hidden = provinces.length > 0;
     }
-    $('symptomSearch').addEventListener('input', renderList);
 
-    function selectSymptom(i) {
-      if (i === state.symptomIdx) return;
-      if (hasResults() && !confirm('Changing the symptom clears the step results. Continue?')) return;
-      state.symptomIdx = i;
-      state.results = {};
-      state.problem = model[i].title;
+    /* --- problem description (filled from the symptoms until typed by hand) --- */
+    function syncProblem() {
+      if (problemDirty) return;
+      state.problem = state.slots.filter(function (sl) { return model[sl.idx]; })
+        .map(function (sl) { return model[sl.idx].title; }).join(', ');
       $('problem').value = state.problem;
-      renderList();
+    }
+    $('problem').addEventListener('input', function () {
+      state.problem = $('problem').value;
+      problemDirty = state.problem.trim() !== '';
+      updateNote();
+    });
+
+    /* --- symptoms: one type-to-search box per symptom --- */
+    function symptomItems(slot) {
+      const used = {};
+      state.slots.forEach(function (sl) { if (sl !== slot && sl.idx >= 0) used[sl.idx] = true; });
+      const out = [];
+      model.forEach(function (sym, i) {
+        if (!used[i]) out.push({ label: sym.title, hay: sym.name, meta: sym.steps.length + ' steps', value: i });
+      });
+      return out;
+    }
+
+    function onSymptom(slot, it) {
+      const idx = it ? it.value : -1;
+      if (idx === slot.idx) return;
+      if (hasResults(slot) && !confirm('Changing the symptom clears the step results of this symptom. Continue?')) return false;
+      slot.idx = idx;
+      slot.results = {};
+      syncProblem();
       renderSteps();
       updateNote();
     }
 
-    /* --- steps --- */
-    function resultFor(i) {
-      return state.results[i] || (state.results[i] = { result: '', text: '' });
+    function removeSlot(slot) {
+      if (hasResults(slot) && !confirm('Remove this symptom and its step results?')) return;
+      if (state.slots.length > 1) state.slots.splice(state.slots.indexOf(slot), 1);
+      else { slot.idx = -1; slot.results = {}; }
+      syncProblem();
+      renderPickers();
+      renderSteps();
+      updateNote();
     }
 
-    function updateResolved() {
-      const box = $('resolved');
-      const sym = current();
-      let hit = -1;
-      if (sym) {
+    function renderPickers() {
+      const box = $('symptomPickers');
+      box.textContent = '';
+      state.slots.forEach(function (slot, n) {
+        const cb = combobox({
+          placeholder: model.length ? 'Type to search symptom' : 'Loading…',
+          items: function () { return symptomItems(slot); },
+          onSelect: function (it) { return onSymptom(slot, it); },
+        });
+        if (model[slot.idx]) cb.set({ label: model[slot.idx].title, value: slot.idx });
+        const rm = el('button', {
+          type: 'button', class: 'rm', text: '×', title: 'Remove this symptom', 'aria-label': 'Remove symptom ' + (n + 1),
+        });
+        rm.addEventListener('click', function () { removeSlot(slot); });
+        box.appendChild(el('div', { class: 'picker' }, [el('span', { class: 'lbl', text: 'Symptom ' + (n + 1) }), cb.el, rm]));
+      });
+    }
+
+    $('addSymptom').addEventListener('click', function () {
+      let n = state.slots.findIndex(function (sl) { return sl.idx < 0; });   // reuse an empty box instead of adding another
+      if (n < 0) { state.slots.push(newSlot()); n = state.slots.length - 1; renderPickers(); }
+      const inputs = $('symptomPickers').querySelectorAll('.combo-input');
+      if (inputs[n]) inputs[n].focus();
+    });
+
+    /* --- steps: one section per chosen symptom --- */
+    function renderSteps() {
+      const box = $('symptomSections');
+      box.textContent = '';
+      let k = 0;
+      state.slots.forEach(function (slot) {
+        const sym = model[slot.idx];
+        if (!sym) return;
+        k++;
+        box.appendChild(renderSection(slot, sym, k));
+      });
+      $('stepsHint').hidden = k > 0;
+    }
+
+    function renderSection(slot, sym, k) {
+      const sec = el('div', { class: 'sym-section' });
+      sec.appendChild(el('h3', { class: 'sym-head' }, [
+        el('span', { text: 'Symptom ' + k + ': ' + sym.title }),
+        el('span', { class: 'count', text: sym.steps.length + ' steps' }),
+      ]));
+      const resolved = el('div', { class: 'resolved', hidden: '' });
+      sec.appendChild(resolved);
+      const ol = el('ol', { class: 'steps' });
+      sec.appendChild(ol);
+
+      const resultFor = function (i) { return slot.results[i] || (slot.results[i] = { result: '', text: '' }); };
+      const paintResolved = function () {
+        let hit = -1;
         sym.steps.some(function (st, i) {
-          const r = state.results[i];
+          const r = slot.results[i];
           if (r && r.result === 'fixed' && (st.type === 'action' || st.type === 'command')) { hit = i; return true; }
           return false;
         });
-      }
-      if (hit < 0) { box.hidden = true; return; }
-      box.textContent = '✔ Works fine after step ' + (sym.steps[hit].no || hit + 1) + ': ' + sym.steps[hit].title;
-      box.hidden = false;
-    }
-
-    function renderSteps() {
-      const ol = $('steps');
-      ol.textContent = '';
-      const sym = current();
-      $('stepsHint').hidden = !!sym;
-      if (!sym) { updateResolved(); return; }
+        if (hit < 0) { resolved.hidden = true; return; }
+        resolved.textContent = '✔ Works fine after step ' + (sym.steps[hit].no || hit + 1) + ': ' + sym.steps[hit].title;
+        resolved.hidden = false;
+      };
 
       sym.steps.forEach(function (st, i) {
         if (st.type === 'note') {
@@ -427,7 +629,7 @@
         const li = el('li', { class: 'step' + (st.type === 'input' ? ' input' : '') });
         li.appendChild(el('div', { class: 'num', text: String(st.no || i + 1) }));
 
-        // one line: step text, result buttons, optional remark
+        // one line: step text and result buttons (the value to fill in, for "input" steps)
         const line = el('div', { class: 'line' });
         line.appendChild(el('div', { class: 'title', text: st.title }));
 
@@ -435,12 +637,12 @@
           class: 'remark', autocomplete: 'off',
           placeholder: st.type === 'input' ? 'Enter value' : 'Note (optional)',
         });
-        const prev = state.results[i];
+        const prev = slot.results[i];
         if (prev) remark.value = prev.text || '';
         remark.addEventListener('input', function () { resultFor(i).text = remark.value; updateNote(); });
 
         const paint = function () {
-          const r = state.results[i] || { result: '' };
+          const r = slot.results[i] || { result: '' };
           li.classList.toggle('done-ok', r.result === 'fixed');
           li.classList.toggle('done-bad', r.result === 'persist');
         };
@@ -453,35 +655,35 @@
             b.addEventListener('click', function () {
               const r = resultFor(i);
               r.result = r.result === c[0] ? '' : c[0];
-              buttons.forEach(function (bb, k) {
-                const on = r.result === set[k][0];
+              buttons.forEach(function (bb, j) {
+                const on = r.result === set[j][0];
                 bb.classList.toggle('sel', on);
-                bb.classList.toggle('good', on && set[k][2] === 'good');
-                bb.classList.toggle('bad', on && set[k][2] === 'bad');
+                bb.classList.toggle('good', on && set[j][2] === 'good');
+                bb.classList.toggle('bad', on && set[j][2] === 'bad');
               });
               paint();
-              updateResolved();
+              paintResolved();
               updateNote();
             });
             return b;
           });
-          buttons.forEach(function (b, k) {
-            if (prev && prev.result === set[k][0]) {
+          buttons.forEach(function (b, j) {
+            if (prev && prev.result === set[j][0]) {
               b.classList.add('sel');
-              if (set[k][2]) b.classList.add(set[k][2]);
+              if (set[j][2]) b.classList.add(set[j][2]);
             }
             wrap.appendChild(b);
           });
           line.appendChild(wrap);
         }
+
         // below the line: remark (shown by "+ Note"), how-to text and commands
         const extra = el('div', { class: 'extra' });
         if (st.type === 'input') {
-          line.appendChild(remark);              // the value to fill in stays on the line
+          line.appendChild(remark);
         } else {
           const noteBtn = el('button', { type: 'button', class: 'notebtn', text: '+ Note' });
-          const hasText = !!(prev && prev.text);
-          remark.hidden = !hasText;
+          remark.hidden = !(prev && prev.text);
           noteBtn.addEventListener('click', function () { remark.hidden = !remark.hidden; if (!remark.hidden) remark.focus(); });
           line.appendChild(noteBtn);
           extra.appendChild(remark);
@@ -501,11 +703,12 @@
         paint();
         ol.appendChild(li);
       });
-      updateResolved();
+      paintResolved();
+      return sec;
     }
 
     $('resetSteps').addEventListener('click', function () {
-      state.results = {};
+      state.slots.forEach(function (sl) { sl.results = {}; });
       renderSteps();
       updateNote();
     });
@@ -516,13 +719,12 @@
         throw new Error('No symptoms found. The sheet "Steps" needs the columns: Symptom, Step No, Step, Type, Detail, Note.');
       }
       model = m;
-      state.symptomIdx = -1;
-      state.results = {};
-      state.problem = $('problem').value;
+      state.slots = [newSlot()];
       clearError();
       setStatus(model.length + ' symptoms · ' + label + ' · ' + VERSION);
-      renderList();
+      renderPickers();
       renderSteps();
+      syncProblem();
       updateNote();
     }
 
@@ -535,10 +737,10 @@
       applyModel(buildModel(XLSX.utils.sheet_to_json(ws, { defval: '' })), label);
     }
 
-    function fetchOk(url, kind) {
+    function fetchOk(url) {
       return fetch(url, { cache: 'no-cache' }).then(function (res) {
         if (!res.ok) throw new Error(url + ' → HTTP ' + res.status);
-        return kind === 'json' ? res.json() : res.arrayBuffer();
+        return res.arrayBuffer();
       });
     }
 
@@ -549,7 +751,7 @@
       const paths = ['troubleshooting.xlsx', 'data/troubleshooting.xlsx'];
       paths.reduce(function (chain, path) {
         return chain.catch(function () {
-          return fetchOk(path, 'buf').then(function (buf) { return { buf: buf, path: path }; });
+          return fetchOk(path).then(function (buf) { return { buf: buf, path: path }; });
         });
       }, Promise.reject())
         .then(function (r) { applyBuffer(r.buf, r.path); })
@@ -558,10 +760,10 @@
             applyModel(buildModel(root.PD_DATA), 'built-in data');
             return;
           }
-          setStatus('No database loaded');
+          setStatus('No database loaded · ' + VERSION);
           showError('Could not load the database (data.js and troubleshooting.xlsx are missing). ' +
             'Upload all project files to the same GitHub repo folder, or use “Load Excel…”.');
-          renderList();
+          renderPickers();
         });
     }
 
@@ -577,20 +779,20 @@
     $('clearAll').addEventListener('click', function () {
       if (!confirm('Clear customer details, problem and step results for a new call?')) return;
       Object.keys(BIND).forEach(function (id) { if ($(id)) $(id).value = ''; });
-      resetAddress();
       $('problem').value = '';
-      $('symptomSearch').value = '';
       const fresh = freshState();
       Object.keys(fresh).forEach(function (k) { state[k] = fresh[k]; });
+      resetAddress();
       noteDirty = false;
-      renderList();
+      problemDirty = false;
+      renderPickers();
       renderSteps();
       updateNote();
     });
 
     resetAddress();
+    renderPickers();
     updateNote();
-    renderList();
     loadDefault();
   }
 

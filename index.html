@@ -38,9 +38,10 @@
               <option value="In Warranty">In warranty (IW)</option>
               <option value="Out of Warranty">Out of warranty (OOW)</option>
             </select>
+          </label>
         </div>
       </section>
-      
+
       <section class="card" id="customerCard">
         <h2>Customer detail</h2>
         <div class="fields">
@@ -48,16 +49,10 @@
           <label>Contact Number<input id="contactNumber" autocomplete="off" inputmode="tel"></label>
           <label>Alternative Number<input id="altNumber" autocomplete="off" inputmode="tel" placeholder="N/A"></label>
           <label>Email<input id="email" autocomplete="off" inputmode="email"></label>
-          <label class="wide">Address<textarea id="address" rows="2" autocomplete="off" placeholder="House No., Villahe, Alley, Road"></textarea></label>
-          <label>Province
-            <!--<select id="province"><option value="">–</option></select>-->
-          </label>
-          <label><span id="districtLabel">District</span>
-            <select id="district" disabled><option value="">–</option></select>
-          </label>
-          <label><span id="subdistrictLabel">Subdistrict</span>
-            <select id="subdistrict" disabled><option value="">–</option></select>
-          </label>
+          <label class="wide">Address<textarea id="address" rows="2" autocomplete="off" placeholder="House No., Village, Alley, Road"></textarea></label>
+          <div class="field"><span class="lbl">Province</span><div id="provinceCombo"></div></div>
+          <div class="field"><span class="lbl" id="districtLabel">District</span><div id="districtCombo"></div></div>
+          <div class="field"><span class="lbl" id="subdistrictLabel">Subdistrict</span><div id="subdistrictCombo"></div></div>
           <label>Postcode
             <select id="postcode" disabled><option value="">–</option></select>
           </label>
@@ -68,12 +63,10 @@
       <section class="card" id="problemCard">
         <h2>Problem</h2>
         <label class="wide">Problem description
-          <input id="problem" autocomplete="off" placeholder="Pick a symptom below, then edit if needed">
+          <input id="problem" autocomplete="off" placeholder="Filled from the symptoms below, then edit if needed">
         </label>
-        <label class="wide">Find symptom
-          <input id="symptomSearch" type="search" autocomplete="off" placeholder="Type to filter, e.g. wifi, battery, keyboard">
-        </label>
-        <ul id="symptomList" class="symptoms" role="listbox" aria-label="Symptoms"></ul>
+        <div id="symptomPickers" class="pickers"></div>
+        <button id="addSymptom" class="btn ghost small" type="button">+ Add symptom</button>
       </section>
     </div>
 
@@ -84,8 +77,7 @@
           <button id="resetSteps" class="btn ghost small" type="button">Reset step results</button>
         </div>
         <p id="stepsHint" class="muted">Select a symptom to see the troubleshooting steps.</p>
-        <div id="resolved" class="resolved" hidden></div>
-        <ol id="steps" class="steps"></ol>
+        <div id="symptomSections"></div>
       </section>
 
       <section class="card" id="noteCard">
