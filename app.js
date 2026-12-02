@@ -161,7 +161,7 @@
     const L = [
       'Customer Name: ' + v(c.name),
       'Contact Number: ' + v(c.phone),
-      'Alternative: ' + (v(c.alt) || 'N'),
+      'Alternative: ' + (v(c.alt) || 'N/A'),
       'Email: ' + v(c.email),
       'Complete Address: ' + addressText(c, s.addr),
       '',
