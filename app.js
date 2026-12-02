@@ -132,22 +132,20 @@
     const c = s.customer, m = s.machine;
     const warranty = [v(m.warranty), v(m.wtype)].filter(Boolean).join(' / ');
     const L = [
-      'CUSTOMER NAME: ' + v(c.name),
-      'CONTACT NUMBER: ' + v(c.phone),
-      'ALTERNATIVE: ' + (v(c.alt) || 'N'),
-      'EMAIL: ' + v(c.email),
-      'COMPLETE ADDRESS: ' + addressText(c, s.addr),
+      'Customer Name: ' + v(c.name),
+      'Contact Number: ' + v(c.phone),
+      'Alternative: ' + (v(c.alt) || 'N'),
+      'Email: ' + v(c.email),
+      'Complete Address: ' + addressText(c, s.addr),
       '',
-      'SERIAL: ' + v(m.serial).toUpperCase(),
+      'Serial Number: ' + v(m.serial).toUpperCase(),
       'MTM: ' + v(m.mtm).toUpperCase(),
-      'MODEL: ' + v(m.model),
-      'WARRANTY STATUS (OOW/IW): ' + warranty,
-      'Start date: ' + v(m.wstart),
-      'End date: ' + v(m.wend),
+      'Model: ' + v(m.model),
+      'Warranty Status (OOW/IW): ' + warranty,
       '',
-      'PROBLEM DESCRIPTION: ' + v(s.problem),
+      'Problem Descripstion: ' + v(s.problem),
       '',
-      'TROUBLESHOOT NOTES:',
+      'Troubleshoot Note:',
     ];
     const steps = [];
     if (symptom) {
