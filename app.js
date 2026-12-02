@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'v2026-12-02e';
+  const VERSION = 'v2026-12-02f';
 
   /* ---------- text polish: spelling and capital letters for everything shown / put in the case note ---------- */
 
@@ -158,7 +158,13 @@
   function buildNote(s) {
     const v = function (x) { return (x || '').trim(); };
     const c = s.customer, m = s.machine;
+    const k = s.case || {};
     const L = [
+      (v(k.channel) || 'Inbound/Outbound') + ' >> Case No: ' + v(k.no),
+      '',
+      'Time/Date: ' + v(k.time),
+      'Agent Name: ' + v(k.agent),
+      'Contact ID:',
       'Customer Name: ' + v(c.name),
       'Contact Number: ' + v(c.phone),
       'Alternative: ' + (v(c.alt) || 'N'),
@@ -185,7 +191,31 @@
       if (lines.length) lines.forEach(function (x) { body.push(x); });
       else body.push('-');
     });
-    return L.concat(body.length ? body : ['-']).join('\n');
+    const tail = [
+      '',
+      'BIOS Updated? (Yes/No)',
+      'Windows Updated? (Yes/No)',
+      'Drivers Updated? (Yes/No)',
+      'Any Hardware Upgrade? (Yes/No)',
+      '',
+      'Other Symptoms Checklist:',
+      '- Customer reject Checklist? (Yes/No)',
+      '- Camera, Mic, Speaker and Keyboard Issue? (Yes/No)',
+      '- Wireless/BT Issue? (Yes/No)',
+      '- Any Windows related Issue encountered in the past? (Yes/No)',
+      '- Display/Physical Defect Issue? (Yes/No)',
+      '',
+      'Customer reject Checklist? (Y/N): N',
+      '',
+      'Onsite Checklist :',
+      '- Any Special Permissions Required for Field Engineer to enter Customer premises? (Yes/No):',
+      '- Bitlocker? (Yes,No):',
+      '',
+      'FE Remarks: N/A',
+      '',
+      'Resolution:',
+    ];
+    return L.concat(body.length ? body : ['-'], tail).join('\n');
   }
 
 
@@ -412,6 +442,7 @@
 
   // input id -> [state group, key]
   const BIND = {
+    channel: ['case', 'channel'], caseNo: ['case', 'no'], agent: ['case', 'agent'],
     contactName: ['customer', 'name'], contactNumber: ['customer', 'phone'], altNumber: ['customer', 'alt'],
     email: ['customer', 'email'], address: ['customer', 'address'],
     serial: ['machine', 'serial'], mtm: ['machine', 'mtm'], model: ['machine', 'model'],
@@ -427,6 +458,7 @@
     function newSlot() { return { idx: -1, results: {} }; }
     function freshState() {
       return {
+        case: { channel: '', no: '', agent: '', time: '' },
         customer: { name: '', phone: '', alt: '', email: '', address: '' },
         machine: { serial: '', mtm: '', model: '', warranty: '' },
         addr: { province: '', district: '', sub: '', zip: '' },
@@ -462,6 +494,25 @@
     $('copyNote').addEventListener('click', function () {
       const b = $('copyNote');
       copyText($('note').value).then(function () { flash(b, 'Copied'); }, function () { flash(b, 'Copy failed'); });
+    });
+
+    /* --- case title: time stamp, agent name (kept between calls; it is not customer data) --- */
+    function stampText() {
+      const d = new Date(), h = d.getHours();
+      const mm = ('0' + d.getMinutes()).slice(-2);
+      return ((h % 12) || 12) + ':' + mm + ' ' + (h < 12 ? 'AM' : 'PM') + ' ' + (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear();
+    }
+    $('stampBtn').addEventListener('click', function () {
+      state.case.time = stampText();
+      $('stampTime').value = state.case.time;
+      updateNote();
+    });
+    try {
+      const saved = localStorage.getItem('pd-agent-name');
+      if (saved) { $('agent').value = saved; state.case.agent = saved; }
+    } catch (e) { /* storage not available: the name is simply not remembered */ }
+    $('agent').addEventListener('input', function () {
+      try { localStorage.setItem('pd-agent-name', $('agent').value); } catch (e) { /* ignore */ }
     });
 
     /* --- customer / machine fields --- */
@@ -508,7 +559,7 @@
     }
 
     const provCombo = combobox({
-      placeholder: 'Type to search province',
+      placeholder: 'Type to search',
       items: function () { return provinceItems; },
       onSelect: function (it) {
         const prov = it ? provinces[it.value] : null;
@@ -524,7 +575,7 @@
       },
     });
     const distCombo = combobox({
-      placeholder: 'Type to search district',
+      placeholder: 'Type to search',
       items: function () { return districtItems; },
       onSelect: function (it) {
         const d = it ? districts[it.value] : null;
@@ -539,7 +590,7 @@
       },
     });
     const subCombo = combobox({
-      placeholder: 'Type to search subdistrict',
+      placeholder: 'Type to search',
       items: function () { return subItems; },
       onSelect: function (it) {
         const sub = it ? subs[it.value] : null;
@@ -832,10 +883,12 @@
 
     /* --- new call --- */
     $('clearAll').addEventListener('click', function () {
-      if (!confirm('Clear customer details, problem and step results for a new call?')) return;
-      Object.keys(BIND).forEach(function (id) { if ($(id)) $(id).value = ''; });
+      if (!confirm('Clear everything for a new case? (Agent Name stays)')) return;
+      Object.keys(BIND).forEach(function (id) { if (id !== 'agent' && $(id)) $(id).value = ''; });   // Agent Name stays
       $('problem').value = '';
+      $('stampTime').value = '';
       const fresh = freshState();
+      fresh.case.agent = state.case.agent;
       Object.keys(fresh).forEach(function (k) { state[k] = fresh[k]; });
       resetAddress();
       $('note').value = '';

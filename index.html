@@ -26,6 +26,24 @@
 
   <main class="grid">
     <div class="col">
+      <section class="card" id="caseCard">
+        <h2>Case title</h2>
+        <div class="fields">
+          <label>Channel
+            <select id="channel">
+              <option value="">–</option>
+              <option value="Inbound">Inbound</option>
+              <option value="Outbound">Outbound</option>
+            </select>
+          </label>
+          <label>Case No.<input id="caseNo" autocomplete="off"></label>
+          <label>Agent Name<input id="agent" autocomplete="off"></label>
+          <div class="field wide"><span class="lbl">Time / Date</span>
+            <div class="stamp"><input id="stampTime" readonly placeholder="Press Stamp"><button id="stampBtn" class="btn small" type="button">Stamp</button></div>
+          </div>
+        </div>
+      </section>
+
       <section class="card" id="machineCard">
         <h2>Machine detail</h2>
         <div class="fields">
@@ -60,17 +78,18 @@
         </div>
       </section>
 
+    </div>
+
+    <div class="col">
       <section class="card" id="problemCard">
-        <h2>Problem</h2>
+        <h2>Symptom select</h2>
         <label class="wide">Problem description
           <input id="problem" autocomplete="off" placeholder="Filled from the symptoms below, then edit if needed">
         </label>
         <div id="symptomPickers" class="pickers"></div>
         <button id="addSymptom" class="btn ghost small" type="button">+ Add symptom</button>
       </section>
-    </div>
 
-    <div class="col">
       <section class="card" id="stepsCard">
         <div class="card-head">
           <h2>Steps</h2>
@@ -88,7 +107,7 @@
             <button id="copyNote" class="btn small" type="button">Copy</button>
           </div>
         </div>
-        <textarea id="note" rows="18" spellcheck="false"></textarea>
+        <textarea id="note" rows="32" spellcheck="false"></textarea>
         <p class="muted small-text">Built from the fields and step results above. You can edit the text; “Regenerate” rebuilds it.</p>
       </section>
     </div>
