@@ -34,16 +34,16 @@
           <label>Alternative Number<input id="altNumber" autocomplete="off" inputmode="tel" placeholder="N"></label>
           <label>Email<input id="email" autocomplete="off" inputmode="email"></label>
           <label class="wide">Address (house no., moo, soi, road)<textarea id="address" rows="2" autocomplete="off"></textarea></label>
-          <label>Province / จังหวัด
+          <label>Province
             <select id="province"><option value="">–</option></select>
           </label>
-          <label><span id="districtLabel">District / อำเภอ-เขต</span>
+          <label><span id="districtLabel">District (Amphoe / Khet)</span>
             <select id="district" disabled><option value="">–</option></select>
           </label>
-          <label><span id="subdistrictLabel">Subdistrict / ตำบล-แขวง</span>
+          <label><span id="subdistrictLabel">Subdistrict (Tambon / Khwaeng)</span>
             <select id="subdistrict" disabled><option value="">–</option></select>
           </label>
-          <label>Postcode / รหัสไปรษณีย์
+          <label>Postcode
             <select id="postcode" disabled><option value="">–</option></select>
           </label>
           <p id="addrHint" class="muted small-text wide" hidden>Address data (address-data.js) is missing, so only the free-text address can be used.</p>
@@ -53,16 +53,19 @@
       <section class="card" id="machineCard">
         <h2>Machine detail</h2>
         <div class="fields">
-          <label>Serial Number<input id="serial" autocomplete="off"></label>
-          <label>MTM<input id="mtm" autocomplete="off"></label>
-          <label>Model<input id="model" autocomplete="off"></label>
+          <label>Serial number<input id="serial" autocomplete="off"></label>
+          <label>MTM (machine type model)<input id="mtm" autocomplete="off"></label>
+          <label class="wide">Model<input id="model" autocomplete="off"></label>
           <label>Warranty status
             <select id="warranty">
               <option value="">–</option>
-              <option value="IW">In warranty</option>
-              <option value="OOW">Out of warranty</option>
+              <option value="IW">In warranty (IW)</option>
+              <option value="OOW">Out of warranty (OOW)</option>
             </select>
           </label>
+          <label>Warranty type<input id="warrantyType" autocomplete="off" placeholder="e.g. 3Y Legion Ultimate Support"></label>
+          <label>Start date<input id="warrantyStart" type="date"></label>
+          <label>End date<input id="warrantyEnd" type="date"></label>
         </div>
       </section>
 

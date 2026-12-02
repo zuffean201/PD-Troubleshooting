@@ -2,10 +2,10 @@
 
 เว็บช่วยแก้ปัญหาเครื่องตามอาการ สำหรับตอนลูกค้าโทรเข้ามา
 
-1. กรอกข้อมูลลูกค้า / เครื่อง (ที่อยู่เลือกจาก dropdown: จังหวัด → อำเภอ/เขต → ตำบล/แขวง → รหัสไปรษณีย์)
+1. กรอกข้อมูลลูกค้า / เครื่อง (ที่อยู่เลือกจาก dropdown ภาษาอังกฤษ: Province → District → Subdistrict → Postcode)
 2. เลือกอาการ (ค้นหาได้)
-3. ทำตามขั้นตอนทีละข้อ กด **Works fine** / **Still persists** (หรือ Yes/No, กรอกค่า เช่น BIOS version)
-4. ได้ **Case note** ตามฟอร์มเดิม พร้อมปุ่ม Copy
+3. ทำตามขั้นตอนทีละข้อ กดผลลัพธ์ที่อยู่บรรทัดเดียวกับขั้นตอน (กด **+ Note** ถ้าต้องการเขียนหมายเหตุ)
+4. ได้ **Case note** ตามฟอร์ม พร้อมปุ่ม Copy (แก้ข้อความเองได้ กด Regenerate เพื่อสร้างใหม่)
 
 ข้อมูลลูกค้าอยู่ในหน้าเว็บเท่านั้น ไม่ถูกบันทึก ไม่ถูกส่งไปที่ไหน (ปุ่ม **New call** ล้างข้อมูลสำหรับสายใหม่)
 
@@ -15,8 +15,8 @@
 |---|---|
 | `index.html`, `style.css`, `app.js` | ตัวเว็บ |
 | `troubleshooting.xlsx` | ฐานข้อมูลอาการ + ขั้นตอน (ไม่มีข้อมูลลูกค้า) |
-| `data.js` | สำเนาของ `troubleshooting.xlsx` ฝังในเว็บ ใช้เมื่ออ่าน Excel ไม่ได้ ทำให้เว็บแสดงข้อมูลเองโดยไม่ต้องกดอะไร |
-| `thai_address.xlsx` | ฐานข้อมูลที่อยู่ไทย 77 จังหวัด 930 อำเภอ/เขต 7,436 ตำบล/แขวง พร้อมรหัสไปรษณีย์ |
+| `data.js` | สำเนาของ `troubleshooting.xlsx` ฝังในเว็บ ใช้เมื่ออ่าน Excel ไม่ได้ |
+| `thai_address.xlsx` | ฐานข้อมูลที่อยู่ไทยภาษาอังกฤษ (77 Province, 928 District, 7,436 Subdistrict + Postcode) |
 | `address-data.js` | สำเนาของ `thai_address.xlsx` ที่เว็บใช้จริง |
 | `txt_to_xlsx.py` | แปลง `PD .txt` (Notepad++) เป็น `troubleshooting.xlsx` |
 | `build_data.py` | สร้าง `data.js` จาก `troubleshooting.xlsx` |
@@ -24,7 +24,7 @@
 
 ## ขึ้น GitHub Pages
 
-1. สร้าง repository แล้วอัปโหลดทุกไฟล์ด้านบน (ลากไฟล์ทั้งหมดไปวาง ไม่ใช่ลากโฟลเดอร์) ให้ `index.html` อยู่ชั้นนอกสุด
+1. สร้าง repository แล้วอัปโหลดทุกไฟล์ด้านบน (ลากไฟล์ทั้งหมดไปวาง) ให้ `index.html` อยู่ชั้นนอกสุด
 2. **Settings → Pages → Deploy from a branch → `main` / `(root)` → Save**
 3. รอสักครู่ จะได้ลิงก์ `https://<ชื่อผู้ใช้>.github.io/<ชื่อ repo>/`
 
@@ -33,14 +33,33 @@
 
 ## แก้ไข / เพิ่มอาการ
 
-เปิด `troubleshooting.xlsx` ชีต **Steps** (1 แถว = 1 ขั้นตอน) แล้วแก้ตามชีต README ในไฟล์
-จากนั้นรัน `python3 build_data.py troubleshooting.xlsx data.js` แล้วอัปโหลด **ทั้งสองไฟล์**
+เปิด `troubleshooting.xlsx` ชีต **Steps** (1 แถว = 1 ขั้นตอน) ดูชนิดของขั้นตอน (Type) และปุ่มที่ขึ้นได้ในชีต README ของไฟล์
+แล้วรัน `python3 build_data.py troubleshooting.xlsx data.js` และอัปโหลด **ทั้งสองไฟล์**
 (เว็บอ่าน `troubleshooting.xlsx` ก่อน ถ้าอ่านไม่ได้จะใช้ `data.js`)
+
+| Type | ปุ่มที่แสดง |
+|---|---|
+| action / command | Works fine, Still persists, No device for test, Not available, Customer refused, Monitor |
+| question | Yes, No |
+| confirm | Confirmed, Not confirmed, Customer acknowledged |
+| request | Received, Waiting for customer |
+| respond | Respond, Not respond |
+| light | ON, OFF |
+| done | Done, No function |
+| detect | Detect, Not detect |
+| input | ช่องกรอกข้อความ |
+| note | กล่องเตือน ไม่มีปุ่ม |
+
+ชื่อปุ่มอยู่ที่ `CHOICES` ต้นไฟล์ `app.js`
+
+### การแก้คำและตัวพิมพ์ใหญ่-เล็กอัตโนมัติ
+ตอนแสดงผลและสร้าง Case note เว็บแก้คำสะกดผิด (เช่น massage → message) ขยายตัวย่อ (mc → machine, cs → customer,
+ag → agent, req → request, DM → Device Manager, LV → Lenovo Vantage) ทำตัวอักษรแรกเป็นพิมพ์ใหญ่ และตัวย่อ
+เป็นพิมพ์ใหญ่ (BIOS, USB, Wi-Fi) โดยไม่แก้ไฟล์ Excel ถ้าต้องการเพิ่ม/แก้ ดูรายการ `TYPOS` และ `WORDS` ต้นไฟล์ `app.js`
 
 ## แก้ไขข้อมูลที่อยู่
 
-แก้ `thai_address.xlsx` แล้วรัน `python3 build_address.py thai_address.xlsx address-data.js`
-อัปโหลดทั้งสองไฟล์ (เว็บใช้ `address-data.js`)
+แก้ `thai_address.xlsx` แล้วรัน `python3 build_address.py thai_address.xlsx address-data.js` และอัปโหลดทั้งสองไฟล์
 ที่มาข้อมูล: github.com/kongvut/thai-province-data (MIT License)
 
 ## แปลงจาก Notepad++ เป็น Excel ใหม่
@@ -49,4 +68,4 @@
 python3 txt_to_xlsx.py "PD .txt" troubleshooting.xlsx
 python3 build_data.py troubleshooting.xlsx data.js
 ```
-(ต้องใช้ Python 3 และ `pip install openpyxl`)
+(ต้องใช้ Python 3 และ `pip install openpyxl`) ⚠️ คำสั่งแรกสร้างไฟล์ Excel ใหม่ทั้งไฟล์ จะทับการแก้ไขที่ทำใน Excel

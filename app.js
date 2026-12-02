@@ -1,21 +1,69 @@
 /* PD Troubleshooter
- * - Database: data/troubleshooting.xlsx (sheet "Steps"), read in the browser with SheetJS.
+ * - Database: troubleshooting.xlsx (sheet "Steps"), read in the browser with SheetJS; data.js is the built-in copy.
+ * - Address lists: address-data.js (built from thai_address.xlsx).
  * - Customer / machine details live only in this page's memory. Nothing is stored or sent anywhere.
  */
 (function (root) {
   'use strict';
 
+  /* ---------- text polish: spelling and capital letters for everything shown / put in the case note ---------- */
+
+  // misspelled words in the database (whole word, may contain "-")
+  const TYPOS = {
+    massage: 'message', barcord: 'barcode', buttton: 'button', callibrate: 'calibrate', cemera: 'camera',
+    clealy: 'clearly', damge: 'damage', defautl: 'default', diable: 'disable', dispaly: 'display',
+    'e-suuport': 'E-support', ethernal: 'Ethernet', funtion: 'function', hospot: 'hotspot',
+    intregate: 'integrate', reintall: 'reinstall', resintall: 'reinstall', resolation: 'resolution',
+    unistall: 'uninstall', windwos: 'windows', avaible: 'available', 'unplug-ac': 'unplug AC',
+    caplocks: 'Caps Lock', numslock: 'Num Lock', systemtray: 'system tray', taskmanager: 'Task Manager',
+    longtime: 'long-time', hwscan: 'hardware scan',
+  };
+  // short forms and names -> full words / correct capitals (standalone words only)
+  const WORDS = {
+    mc: 'machine', cs: 'customer', ag: 'agent', req: 'request', rq: 'request', vdo: 'video',
+    kb: 'keyboard', tp: 'touchpad', hw: 'hardware', ext: 'external',
+    dm: 'Device Manager', lv: 'Lenovo Vantage', bt: 'Bluetooth', wifi: 'Wi-Fi',
+    windows: 'Windows', lenovo: 'Lenovo', vantage: 'Vantage', legion: 'Legion', ideapad: 'IdeaPad',
+    loq: 'LOQ', novo: 'Novo', fn: 'Fn', win: 'Win', ctrl: 'Ctrl', shift: 'Shift', pnp: 'PnP', ghz: 'GHz',
+  };
+  ('BIOS UEFI VBIOS SSD RAM USB LAN WLAN GPU CPU LCD LED HDR HDMI DP OS FRU CID ADP BSOD MBR GPT HID VGA SIO DHL PC RMON')
+    .split(' ').forEach(function (a) { WORDS[a.toLowerCase()] = a; });
+
+  // "ag req photo > wait cs sent" -> "Agent request photo > wait customer sent"
+  function polish(text, noTail) {
+    let t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    if (noTail) t = t.replace(/[\s:>]+$/, '');
+    t = t.replace(/[A-Za-z][A-Za-z'-]*/g, function (w) {
+      const r = TYPOS[w.toLowerCase()];
+      return r === undefined ? w : r;
+    });
+    t = t.replace(/(?<![A-Za-z0-9])[A-Za-z]+(?![A-Za-z0-9])/g, function (w) {
+      const r = WORDS[w.toLowerCase()];
+      return r === undefined ? w : r;
+    });
+    return t.replace(/^([^A-Za-z]*)([a-z])/, function (m, a, b) { return a + b.toUpperCase(); });
+  }
+
   /* ---------- pure logic (also used by the node test) ---------- */
 
-  // [key, label, tone] — tone only affects the button colour
+  // [key, label, tone] — tone only affects the button colour. Types and buttons follow the README sheet of the Excel.
+  const ACTION = [
+    ['fixed', 'Works fine', 'good'], ['persist', 'Still persists', 'bad'],
+    ['nodevice', 'No device for test', ''], ['unavailable', 'Not available', ''],
+    ['refuse', 'Customer refused', ''], ['monitor', 'Monitor', ''],
+  ];
   const CHOICES = {
-    action:   [['fixed', 'Works fine', 'good'], ['persist', 'Still persists', 'bad']],
-    command:  [['fixed', 'Works fine', 'good'], ['persist', 'Still persists', 'bad']],
+    action:   ACTION,
+    command:  ACTION,
     question: [['yes', 'Yes', ''], ['no', 'No', '']],
-    confirm:  [['yes', 'Confirmed', 'good'], ['no', 'Not confirmed', 'bad']],
+    confirm:  [['yes', 'Confirmed', 'good'], ['no', 'Not confirmed', 'bad'], ['ack', 'Customer acknowledged', '']],
     request:  [['received', 'Received', 'good'], ['waiting', 'Waiting for customer', '']],
+    respond:  [['yes', 'Respond', 'good'], ['no', 'Not respond', 'bad']],
+    light:    [['on', 'ON', ''], ['off', 'OFF', '']],
+    done:     [['done', 'Done', 'good'], ['nofunction', 'No function', 'bad']],
+    detect:   [['yes', 'Detect', 'good'], ['no', 'Not detect', 'bad']],
   };
-  const KNOWN_TYPES = ['action', 'question', 'confirm', 'input', 'command', 'request', 'note'];
+  const KNOWN_TYPES = ['action', 'question', 'confirm', 'input', 'command', 'request', 'note', 'respond', 'light', 'done', 'detect'];
 
   function choicesFor(type) { return CHOICES[type] || CHOICES.action; }
   function resultLabel(type, key) {
@@ -37,7 +85,7 @@
     return f;
   }
 
-  // rows (from the "Steps" sheet) -> [{name, steps:[{no,text,type,detail[],note}]}]
+  // rows (from the "Steps" sheet) -> [{name, title, steps:[{no,text,title,type,detail[],note}]}]
   function buildModel(rows) {
     const map = new Map();
     rows.forEach(function (row, idx) {
@@ -52,6 +100,7 @@
         no: Number(f.no) || 0,
         order: idx,
         text: text,
+        title: polish(text),
         type: type,
         detail: String(f.detail == null ? '' : f.detail).split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean),
         note: String(f.note == null ? '' : f.note).trim(),
@@ -60,42 +109,46 @@
     const out = [];
     map.forEach(function (steps, name) {
       steps.sort(function (a, b) { return ((a.no && b.no) ? a.no - b.no : 0) || a.order - b.order; });
-      out.push({ name: name, steps: steps });
+      out.push({ name: name, title: polish(name), steps: steps });
     });
     return out;
   }
 
-  // "house no. ..., แขวงX เขตY กรุงเทพมหานคร 10200"  /  "... ตำบลX อำเภอY จังหวัดZ 12345"
+  // "99/1 Tha Phae Rd., Si Phum Subdistrict, Mueang Chiang Mai District, Chiang Mai 50200"
   function addressText(c, a) {
     const v = function (x) { return (x || '').trim(); };
     a = a || {};
     const parts = [];
     if (v(c.address)) parts.push(v(c.address).replace(/\s*\n\s*/g, ' '));
-    if (a.sub) parts.push((a.stype || '') + a.sub);
-    if (a.district) parts.push((a.dtype || '') + a.district);
-    if (a.province) parts.push(a.province === 'กรุงเทพมหานคร' ? a.province : 'จังหวัด' + a.province);
-    if (a.zip) parts.push(a.zip);
-    return parts.join(' ');
+    if (a.sub) parts.push(a.sub + ' Subdistrict');
+    if (a.district) parts.push(a.district + ' District');
+    const prov = [a.province, a.zip].filter(Boolean).join(' ');
+    if (prov) parts.push(prov);
+    return parts.join(', ');
   }
 
   function buildNote(s, symptom) {
     const v = function (x) { return (x || '').trim(); };
     const c = s.customer, m = s.machine;
-    const L = [];
-    L.push('CUSTOMER NAME: ' + v(c.name));
-    L.push('CONTACT NUMBER: ' + v(c.phone));
-    L.push('ALTERNATIVE: ' + (v(c.alt) || 'N'));
-    L.push('EMAIL: ' + v(c.email));
-    L.push('COMPLETE ADDRESS: ' + addressText(c, s.addr));
-    L.push('');
-    L.push('SERIAL: ' + v(m.serial));
-    L.push('MTM: ' + v(m.mtm));
-    L.push('MODEL: ' + v(m.model));
-    L.push('WARRANTY STATUS (OOW/IW): ' + v(m.warranty));
-    L.push('');
-    L.push('PROBLEM DESCRIPTION: ' + v(s.problem));
-    L.push('');
-    L.push('TROUBLESHOOT NOTES:');
+    const warranty = [v(m.warranty), v(m.wtype)].filter(Boolean).join(' / ');
+    const L = [
+      'CUSTOMER NAME: ' + v(c.name),
+      'CONTACT NUMBER: ' + v(c.phone),
+      'ALTERNATIVE: ' + (v(c.alt) || 'N'),
+      'EMAIL: ' + v(c.email),
+      'COMPLETE ADDRESS: ' + addressText(c, s.addr),
+      '',
+      'SERIAL: ' + v(m.serial).toUpperCase(),
+      'MTM: ' + v(m.mtm).toUpperCase(),
+      'MODEL: ' + v(m.model),
+      'WARRANTY STATUS (OOW/IW): ' + warranty,
+      'Start date: ' + v(m.wstart),
+      'End date: ' + v(m.wend),
+      '',
+      'PROBLEM DESCRIPTION: ' + v(s.problem),
+      '',
+      'TROUBLESHOOT NOTES:',
+    ];
     const steps = [];
     if (symptom) {
       symptom.steps.forEach(function (st, i) {
@@ -103,13 +156,15 @@
         const r = s.results[i];
         if (!r) return;
         const text = v(r.text);
+        const title = polish(st.text, true);
         if (st.type === 'input') {
-          if (text) steps.push('- ' + st.text + ': ' + text);
+          if (text) steps.push('- ' + title + ': ' + text);
           return;
         }
         if (!r.result && !text) return;
-        let line = '- ' + st.text;
-        if (r.result) line += ' : ' + resultLabel(st.type, r.result);
+        const label = r.result ? resultLabel(st.type, r.result) : '';
+        let line = '- ' + title;
+        if (label) line += (/\?$/.test(title) ? ' ' : ': ') + label;
         if (text) line += ' (' + text + ')';
         steps.push(line);
       });
@@ -118,7 +173,10 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { buildModel: buildModel, buildNote: buildNote, resultLabel: resultLabel, addressText: addressText };
+    module.exports = {
+      buildModel: buildModel, buildNote: buildNote, resultLabel: resultLabel,
+      addressText: addressText, polish: polish, CHOICES: CHOICES,
+    };
   }
   if (typeof document === 'undefined') return;
 
@@ -156,12 +214,13 @@
     setTimeout(function () { btn.textContent = old; }, 1200);
   }
 
+  // input id -> [state group, key]
   const BIND = {
-    contactId: ['customer', 'contactId'], contactName: ['customer', 'name'],
-    contactNumber: ['customer', 'phone'], altNumber: ['customer', 'alt'],
+    contactName: ['customer', 'name'], contactNumber: ['customer', 'phone'], altNumber: ['customer', 'alt'],
     email: ['customer', 'email'], address: ['customer', 'address'],
-    serial: ['machine', 'serial'], mtm: ['machine', 'mtm'],
-    model: ['machine', 'model'], warranty: ['machine', 'warranty'],
+    serial: ['machine', 'serial'], mtm: ['machine', 'mtm'], model: ['machine', 'model'],
+    warranty: ['machine', 'warranty'], warrantyType: ['machine', 'wtype'],
+    warrantyStart: ['machine', 'wstart'], warrantyEnd: ['machine', 'wend'],
   };
 
   function init() {
@@ -171,9 +230,9 @@
 
     function freshState() {
       return {
-        customer: { contactId: '', name: '', phone: '', alt: '', email: '', address: '' },
-        machine: { serial: '', mtm: '', model: '', warranty: '' },
-        addr: { province: '', district: '', dtype: '', sub: '', stype: '', zip: '' },
+        customer: { name: '', phone: '', alt: '', email: '', address: '' },
+        machine: { serial: '', mtm: '', model: '', warranty: '', wtype: '', wstart: '', wend: '' },
+        addr: { province: '', district: '', sub: '', zip: '' },
         problem: '',
         symptomIdx: -1,
         results: {},
@@ -213,56 +272,66 @@
       input.addEventListener('change', handler);
     });
 
-    /* --- address dropdowns (province > district > subdistrict > postcode) --- */
+    /* --- address dropdowns (province > district > subdistrict > postcode), English names --- */
     const ADDR = Array.isArray(root.TH_ADDRESS) ? root.TH_ADDRESS : [];
     let collator;
-    try { collator = new Intl.Collator('th'); } catch (e) { collator = { compare: function (a, b) { return a < b ? -1 : a > b ? 1 : 0; } }; }
-    const byName = function (a, b) { return collator.compare(a.n, b.n); };
-    const provinces = ADDR.slice().sort(byName);
+    try { collator = new Intl.Collator('en'); } catch (e) { collator = { compare: function (a, b) { return a < b ? -1 : a > b ? 1 : 0; } }; }
+    const provinces = ADDR.slice().sort(function (a, b) { return collator.compare(a.n, b.n); });
     let districts = [], subs = [];
 
-    function fillSelect(sel, placeholder, items, disabled) {
+    function fillSelect(sel, labels, disabled) {
       sel.textContent = '';
-      sel.appendChild(el('option', { value: '', text: placeholder }));
-      items.forEach(function (it, i) { sel.appendChild(el('option', { value: String(i), text: it })); });
+      sel.appendChild(el('option', { value: '', text: '–' }));
+      labels.forEach(function (it, i) { sel.appendChild(el('option', { value: String(i), text: it })); });
       sel.disabled = !!disabled;
     }
-    function addrChanged() { updateNote(); }
+    // two entries with the same English name get the postcode (then #n) added so they can be told apart
+    function makeLabels(list, nameOf, hintOf) {
+      const seen = {};
+      list.forEach(function (x) { seen[nameOf(x)] = (seen[nameOf(x)] || 0) + 1; });
+      const used = {};
+      return list.map(function (x) {
+        const n = nameOf(x);
+        let l = seen[n] > 1 ? n + ' (' + hintOf(x) + ')' : n;
+        used[l] = (used[l] || 0) + 1;
+        return used[l] > 1 ? l + ' #' + used[l] : l;
+      });
+    }
+    function setAddrLabels(bkk) {
+      $('districtLabel').textContent = bkk === null ? 'District (Amphoe / Khet)' : bkk ? 'District (Khet)' : 'District (Amphoe)';
+      $('subdistrictLabel').textContent = bkk === null ? 'Subdistrict (Tambon / Khwaeng)' : bkk ? 'Subdistrict (Khwaeng)' : 'Subdistrict (Tambon)';
+    }
 
     function resetAddress() {
-      state.addr = { province: '', district: '', dtype: '', sub: '', stype: '', zip: '' };
+      state.addr = { province: '', district: '', sub: '', zip: '' };
       districts = []; subs = [];
-      fillSelect($('province'), '–', provinces.map(function (p) { return p.n; }), !provinces.length);
-      fillSelect($('district'), '–', [], true);
-      fillSelect($('subdistrict'), '–', [], true);
-      fillSelect($('postcode'), '–', [], true);
-      $('districtLabel').textContent = 'District / อำเภอ-เขต';
-      $('subdistrictLabel').textContent = 'Subdistrict / ตำบล-แขวง';
+      fillSelect($('province'), provinces.map(function (p) { return p.n; }), !provinces.length);
+      fillSelect($('district'), [], true);
+      fillSelect($('subdistrict'), [], true);
+      fillSelect($('postcode'), [], true);
+      setAddrLabels(null);
       $('addrHint').hidden = provinces.length > 0;
     }
 
     $('province').addEventListener('change', function () {
       const prov = provinces[$('province').value];
-      state.addr = { province: prov ? prov.n : '', district: '', dtype: '', sub: '', stype: '', zip: '' };
+      state.addr = { province: prov ? prov.n : '', district: '', sub: '', zip: '' };
       subs = [];
-      districts = prov ? prov.d.slice().sort(byName) : [];
-      fillSelect($('district'), '–', districts.map(function (d) { return d.n; }), !districts.length);
-      fillSelect($('subdistrict'), '–', [], true);
-      fillSelect($('postcode'), '–', [], true);
-      const bkk = prov && prov.n === 'กรุงเทพมหานคร';
-      $('districtLabel').textContent = bkk ? 'District / เขต' : 'District / อำเภอ';
-      $('subdistrictLabel').textContent = bkk ? 'Subdistrict / แขวง' : 'Subdistrict / ตำบล';
-      addrChanged();
+      districts = prov ? prov.d.slice().sort(function (a, b) { return collator.compare(a.n, b.n); }) : [];
+      fillSelect($('district'), makeLabels(districts, function (d) { return d.n; }, function (d) { return d.s[0][1]; }), !districts.length);
+      fillSelect($('subdistrict'), [], true);
+      fillSelect($('postcode'), [], true);
+      setAddrLabels(prov ? prov.n === 'Bangkok' : null);
+      updateNote();
     });
 
     $('district').addEventListener('change', function () {
       const d = districts[$('district').value];
       state.addr.district = d ? d.n : '';
-      state.addr.dtype = d ? d.t : '';
-      state.addr.sub = ''; state.addr.stype = ''; state.addr.zip = '';
+      state.addr.sub = ''; state.addr.zip = '';
       subs = d ? d.s.slice().sort(function (a, b) { return collator.compare(a[0], b[0]); }) : [];
-      fillSelect($('subdistrict'), '–', subs.map(function (x) { return x[0]; }), !subs.length);
-      // postcode list = every postcode used in this district (a subdistrict pick fills it in)
+      fillSelect($('subdistrict'), makeLabels(subs, function (x) { return x[0]; }, function (x) { return x[1]; }), !subs.length);
+      // postcode list = every postcode used in this district (picking a subdistrict fills it in)
       const zips = d ? Array.from(new Set(d.s.map(function (x) { return x[1]; }))).sort() : [];
       const zsel = $('postcode');
       zsel.textContent = '';
@@ -270,21 +339,19 @@
       zips.forEach(function (z) { zsel.appendChild(el('option', { value: z, text: z })); });
       zsel.disabled = !zips.length;
       if (zips.length === 1) { zsel.value = zips[0]; state.addr.zip = zips[0]; }
-      addrChanged();
+      updateNote();
     });
 
     $('subdistrict').addEventListener('change', function () {
-      const d = districts[$('district').value];
       const sub = subs[$('subdistrict').value];
       state.addr.sub = sub ? sub[0] : '';
-      state.addr.stype = sub && d ? d.st : '';
       if (sub) { $('postcode').value = sub[1]; state.addr.zip = sub[1]; }
-      addrChanged();
+      updateNote();
     });
 
     $('postcode').addEventListener('change', function () {
       state.addr.zip = $('postcode').value;
-      addrChanged();
+      updateNote();
     });
 
     $('problem').addEventListener('input', function () { state.problem = $('problem').value; updateNote(); });
@@ -296,13 +363,13 @@
       ul.textContent = '';
       let shown = 0;
       model.forEach(function (sym, i) {
-        if (q && sym.name.toLowerCase().indexOf(q) < 0) return;
+        if (q && sym.name.toLowerCase().indexOf(q) < 0 && sym.title.toLowerCase().indexOf(q) < 0) return;
         shown++;
         const li = el('li', {
           role: 'option', tabindex: '0',
           'aria-selected': i === state.symptomIdx ? 'true' : 'false',
           class: i === state.symptomIdx ? 'active' : '',
-        }, [el('span', { text: sym.name }), el('span', { class: 'count', text: sym.steps.length + ' steps' })]);
+        }, [el('span', { text: sym.title }), el('span', { class: 'count', text: sym.steps.length + ' steps' })]);
         const pick = function () { selectSymptom(i); };
         li.addEventListener('click', pick);
         li.addEventListener('keydown', function (e) {
@@ -319,7 +386,7 @@
       if (hasResults() && !confirm('Changing the symptom clears the step results. Continue?')) return;
       state.symptomIdx = i;
       state.results = {};
-      state.problem = model[i].name;
+      state.problem = model[i].title;
       $('problem').value = state.problem;
       renderList();
       renderSteps();
@@ -343,7 +410,7 @@
         });
       }
       if (hit < 0) { box.hidden = true; return; }
-      box.textContent = '✔ Works fine after step ' + (sym.steps[hit].no || hit + 1) + ': ' + sym.steps[hit].text;
+      box.textContent = '✔ Works fine after step ' + (sym.steps[hit].no || hit + 1) + ': ' + sym.steps[hit].title;
       box.hidden = false;
     }
 
@@ -356,24 +423,15 @@
 
       sym.steps.forEach(function (st, i) {
         if (st.type === 'note') {
-          ol.appendChild(el('li', { class: 'step note' }, [el('div', { class: 'title', text: '⚠ ' + st.text })]));
+          ol.appendChild(el('li', { class: 'step note' }, [el('div', { class: 'title', text: '⚠ ' + st.title })]));
           return;
         }
-        const li = el('li', { class: 'step' });
+        const li = el('li', { class: 'step' + (st.type === 'input' ? ' input' : '') });
         li.appendChild(el('div', { class: 'num', text: String(st.no || i + 1) }));
-        li.appendChild(el('div', { class: 'title', text: st.text }));
-        const body = el('div', { class: 'body' });
 
-        if (st.note) body.appendChild(el('div', { class: 'how', text: st.note }));
-        if (st.detail.length) {
-          const code = el('div', { class: 'code', text: st.detail.join('\n') });
-          const cp = el('button', { type: 'button', text: 'Copy' });
-          cp.addEventListener('click', function () {
-            copyText(st.detail.join('\n')).then(function () { flash(cp, 'Copied'); }, function () { flash(cp, 'Failed'); });
-          });
-          code.appendChild(cp);
-          body.appendChild(code);
-        }
+        // one line: step text, result buttons, optional remark
+        const line = el('div', { class: 'line' });
+        line.appendChild(el('div', { class: 'title', text: st.title }));
 
         const remark = el('input', {
           class: 'remark', autocomplete: 'off',
@@ -390,17 +448,18 @@
         };
 
         if (st.type !== 'input') {
+          const set = choicesFor(st.type);
           const wrap = el('div', { class: 'choices', role: 'group', 'aria-label': 'Result' });
-          const buttons = choicesFor(st.type).map(function (c) {
+          const buttons = set.map(function (c) {
             const b = el('button', { type: 'button', class: 'choice', text: c[1] });
             b.addEventListener('click', function () {
               const r = resultFor(i);
               r.result = r.result === c[0] ? '' : c[0];
               buttons.forEach(function (bb, k) {
-                const on = r.result === choicesFor(st.type)[k][0];
+                const on = r.result === set[k][0];
                 bb.classList.toggle('sel', on);
-                bb.classList.toggle('good', on && choicesFor(st.type)[k][2] === 'good');
-                bb.classList.toggle('bad', on && choicesFor(st.type)[k][2] === 'bad');
+                bb.classList.toggle('good', on && set[k][2] === 'good');
+                bb.classList.toggle('bad', on && set[k][2] === 'bad');
               });
               paint();
               updateResolved();
@@ -409,17 +468,38 @@
             return b;
           });
           buttons.forEach(function (b, k) {
-            const c = choicesFor(st.type)[k];
-            if (prev && prev.result === c[0]) {
+            if (prev && prev.result === set[k][0]) {
               b.classList.add('sel');
-              if (c[2]) b.classList.add(c[2]);
+              if (set[k][2]) b.classList.add(set[k][2]);
             }
             wrap.appendChild(b);
           });
-          body.appendChild(wrap);
+          line.appendChild(wrap);
         }
-        body.appendChild(remark);
-        li.appendChild(body);
+        // below the line: remark (shown by "+ Note"), how-to text and commands
+        const extra = el('div', { class: 'extra' });
+        if (st.type === 'input') {
+          line.appendChild(remark);              // the value to fill in stays on the line
+        } else {
+          const noteBtn = el('button', { type: 'button', class: 'notebtn', text: '+ Note' });
+          const hasText = !!(prev && prev.text);
+          remark.hidden = !hasText;
+          noteBtn.addEventListener('click', function () { remark.hidden = !remark.hidden; if (!remark.hidden) remark.focus(); });
+          line.appendChild(noteBtn);
+          extra.appendChild(remark);
+        }
+        li.appendChild(line);
+        if (st.note) extra.appendChild(el('div', { class: 'how', text: polish(st.note) }));
+        if (st.detail.length) {
+          const code = el('div', { class: 'code', text: st.detail.join('\n') });
+          const cp = el('button', { type: 'button', text: 'Copy' });
+          cp.addEventListener('click', function () {
+            copyText(st.detail.join('\n')).then(function () { flash(cp, 'Copied'); }, function () { flash(cp, 'Failed'); });
+          });
+          code.appendChild(cp);
+          extra.appendChild(code);
+        }
+        if (extra.childNodes.length) li.appendChild(extra);
         paint();
         ol.appendChild(li);
       });
