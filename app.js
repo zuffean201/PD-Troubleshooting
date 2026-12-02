@@ -299,11 +299,23 @@
       $('districtLabel').textContent = bkk === null ? 'District' : bkk ? 'District (Khet)' : 'District (Amphoe)';
       $('subdistrictLabel').textContent = bkk === null ? 'Subdistrict' : bkk ? 'Subdistrict (Khwaeng)' : 'Subdistrict (Tambon)';
     }
+    function fillProvinceList() {
+      const list = document.getElementById('proviceLis');
+      if (!list || typeof provinces === 'undefined') return;
 
+      list.innerHTML = provinces
+      .map(function (p) {
+        return '<option value="' + p.n + '"></option>';
+      })
+      .join('');
+    }
+    
     function resetAddress() {
       state.addr = { province: '', district: '', sub: '', zip: '' };
       districts = []; subs = [];
-      fillSelect($('province'), provinces.map(function (p) { return p.n; }), !provinces.length);
+      $('province').value = '';
+      fillProvinceList();
+      //fillSelect($('province'), provinces.map(function (p) { return p.n; }), !provinces.length);
       fillSelect($('district'), [], true);
       fillSelect($('subdistrict'), [], true);
       fillSelect($('postcode'), [], true);
@@ -312,7 +324,23 @@
     }
 
     $('province').addEventListener('input', function () {
-      const prov = provinces[$('province').value];
+      const val = this.value.trim();
+      const prov = provinces.find(function (p) {
+        return p.n.toLowerCase() === val.toLowerCase();
+      });
+
+      if (!prov) {
+        state.addr = { province: '', district: '', sub: '', zip: '' };
+        districts = []; subs = [];
+        fillSelect($('district'), [], true);
+        fillSelect($('subdistrict'), [], true);
+        fillSelect($('postcode'), [], true);
+        setAddrLabels(null);
+        updatenote();
+        return;
+      }
+        
+      //const prov = provinces[$('province').value];
       state.addr = { province: prov ? prov.n : '', district: '', sub: '', zip: '' };
       subs = [];
       districts = prov ? prov.d.slice().sort(function (a, b) { return collator.compare(a.n, b.n); }) : [];
