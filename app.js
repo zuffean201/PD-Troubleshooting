@@ -299,15 +299,15 @@
       $('districtLabel').textContent = bkk === null ? 'District' : bkk ? 'District (Khet)' : 'District (Amphoe)';
       $('subdistrictLabel').textContent = bkk === null ? 'Subdistrict' : bkk ? 'Subdistrict (Khwaeng)' : 'Subdistrict (Tambon)';
     }
+    
   function fillProvinceList() {
-      const list = document.getElementById('provinceList');
-      if (!list || typeof provinces === 'undefined') return;
+      const list = $('provinceList');
+      if (!list || !provinces.length) return;
 
-      list.innerHTML = provinces
-      .map(function (p) {
-        return '<option value="' + p.n + '"></option>';
-      })
-      .join('');
+      list.textContent = '';
+      provinces.forEach(function (p) {
+        list.appendChild(el('option', { value: p.n }));
+      });
     }
     
     function resetAddress() {
