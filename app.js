@@ -323,7 +323,7 @@
       $('addrHint').hidden = provinces.length > 0;
     }
 
-    $('province').addEventListener('input', function () {
+    $('province').addEventListener('change','input', function () {
       const val = this.value.trim();
       const prov = provinces.find(function (p) {
         return p.n.toLowerCase() === val.toLowerCase();
