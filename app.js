@@ -311,7 +311,7 @@
       $('addrHint').hidden = provinces.length > 0;
     }
 
-    $('province').addEventListener('change', function () {
+    $('province').addEventListener('input', function () {
       const prov = provinces[$('province').value];
       state.addr = { province: prov ? prov.n : '', district: '', sub: '', zip: '' };
       subs = [];
