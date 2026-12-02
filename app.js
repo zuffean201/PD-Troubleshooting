@@ -296,8 +296,8 @@
       });
     }
     function setAddrLabels(bkk) {
-      $('districtLabel').textContent = bkk === null ? 'District (Amphoe / Khet)' : bkk ? 'District (Khet)' : 'District (Amphoe)';
-      $('subdistrictLabel').textContent = bkk === null ? 'Subdistrict (Tambon / Khwaeng)' : bkk ? 'Subdistrict (Khwaeng)' : 'Subdistrict (Tambon)';
+      $('districtLabel').textContent = bkk === null ? 'District' : bkk ? 'District (Khet)' : 'District (Amphoe)';
+      $('subdistrictLabel').textContent = bkk === null ? 'Subdistrict' : bkk ? 'Subdistrict (Khwaeng)' : 'Subdistrict (Tambon)';
     }
 
     function resetAddress() {
