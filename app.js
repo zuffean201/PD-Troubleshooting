@@ -47,7 +47,7 @@
   /* ---------- pure logic (also used by the node test) ---------- */
 
   // [key, label, tone] — tone only affects the button colour. Types and buttons follow the README sheet of the Excel.
-  const VERSION = 'v2026-12-02c';
+  const VERSION = 'v2026-12-02b';
   const ACTION = [
     ['fixed', 'Works fine', 'good'], ['persist', 'Still persists', 'bad'],
     ['nodevice', 'No device for test', ''], ['unavailable', 'Not available', ''],
@@ -115,14 +115,14 @@
     return out;
   }
 
-  // "11/11, Tha Thong Mai, Kanchanadit, Surat Thani 84290"
+  // "99/1 Tha Phae Rd., Si Phum Subdistrict, Mueang Chiang Mai District, Chiang Mai 50200"
   function addressText(c, a) {
     const v = function (x) { return (x || '').trim(); };
     a = a || {};
     const parts = [];
     if (v(c.address)) parts.push(v(c.address).replace(/\s*\n\s*/g, ' '));
-    if (a.sub) parts.push(a.sub);
-    if (a.district) parts.push(a.district);
+    if (a.sub) parts.push(a.sub + ' Subdistrict');
+    if (a.district) parts.push(a.district + ' District');
     const prov = [a.province, a.zip].filter(Boolean).join(' ');
     if (prov) parts.push(prov);
     return parts.join(', ');
