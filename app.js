@@ -219,7 +219,6 @@
     email: ['customer', 'email'], address: ['customer', 'address'],
     serial: ['machine', 'serial'], mtm: ['machine', 'mtm'], model: ['machine', 'model'],
     warranty: ['machine', 'warranty'], warrantyType: ['machine', 'wtype'],
-    warrantyStart: ['machine', 'wstart'], warrantyEnd: ['machine', 'wend'],
   };
 
   function init() {
