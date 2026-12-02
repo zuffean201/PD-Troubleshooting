@@ -144,9 +144,9 @@
       'Model: ' + v(m.model),
       'Warranty Status (OOW/IW): ' + warranty,
       '',
-      'PROBLEM DESCRIPTION: ' + v(s.problem),
+      'Problem Description: ' + v(s.problem),
       '',
-      'TROUBLESHOOT NOTES:',
+      'Troubleshoot Notes:',
     ];
     const steps = [];
     if (symptom) {
