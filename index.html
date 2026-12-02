@@ -26,6 +26,21 @@
 
   <main class="grid">
     <div class="col">
+      <section class="card" id="machineCard">
+        <h2>Machine detail</h2>
+        <div class="fields">
+          <label>Serial number<input id="serial" autocomplete="off"></label>
+          <label>MTM (machine type model)<input id="mtm" autocomplete="off"></label>
+          <label class="wide">Model<input id="model" autocomplete="off"></label>
+          <label>Warranty status
+            <select id="warranty">
+              <option value="">–</option>
+              <option value="In Warranty">In warranty (IW)</option>
+              <option value="Out of Warranty">Out of warranty (OOW)</option>
+            </select>
+        </div>
+      </section>
+      
       <section class="card" id="customerCard">
         <h2>Customer detail</h2>
         <div class="fields">
@@ -47,21 +62,6 @@
             <select id="postcode" disabled><option value="">–</option></select>
           </label>
           <p id="addrHint" class="muted small-text wide" hidden>Address data (address-data.js) is missing, so only the free-text address can be used.</p>
-        </div>
-      </section>
-
-      <section class="card" id="machineCard">
-        <h2>Machine detail</h2>
-        <div class="fields">
-          <label>Serial number<input id="serial" autocomplete="off"></label>
-          <label>MTM (machine type model)<input id="mtm" autocomplete="off"></label>
-          <label class="wide">Model<input id="model" autocomplete="off"></label>
-          <label>Warranty status
-            <select id="warranty">
-              <option value="">–</option>
-              <option value="In Warranty">In warranty (IW)</option>
-              <option value="Out of Warranty">Out of warranty (OOW)</option>
-            </select>
         </div>
       </section>
 
