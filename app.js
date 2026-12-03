@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'v2026-12-02h';
+  const VERSION = 'v2026-12-03a';
 
   /* ---------- text polish: spelling and capital letters for everything shown / put in the case note ---------- */
 
@@ -271,10 +271,135 @@
     return out.join('\n');
   }
 
+
+  /* ---------- e-mail draft (Thai / English) ---------- */
+  const TH_SYMPTOM = {
+ "ADP": "การขอใช้สิทธิ์ประกันอุบัติเหตุ (ADP)",
+ "reset windows password": "ไม่สามารถเข้าสู่ระบบ Windows ได้ / ต้องการรีเซ็ตรหัสผ่าน Windows",
+ "Battery cannot be charge": "แบตเตอรี่ไม่สามารถชาร์จได้",
+ "No power": "เครื่องเปิดไม่ติด",
+ "Power on no display": "เครื่องเปิดติดแต่หน้าจอไม่แสดงภาพ",
+ "Abnormal line": "หน้าจอมีเส้นผิดปกติ",
+ "Touchpad not working": "ทัชแพดใช้งานไม่ได้",
+ "Touchpad cannot right/left click": "ทัชแพดไม่สามารถคลิกซ้าย/ขวาได้",
+ "External mouse not work": "เมาส์ภายนอกใช้งานไม่ได้",
+ "Few Keys auto type": "แป้นพิมพ์บางปุ่มพิมพ์เอง",
+ "Few keys not working": "แป้นพิมพ์บางปุ่มใช้งานไม่ได้",
+ "All Keyboard not working": "แป้นพิมพ์ใช้งานไม่ได้ทั้งหมด",
+ "Ext Keyboard not work": "แป้นพิมพ์ภายนอกใช้งานไม่ได้",
+ "Cannot boot to windows": "เครื่องไม่สามารถบูตเข้า Windows ได้",
+ "Camera not work": "กล้องใช้งานไม่ได้",
+ "Display flickering": "หน้าจอคอมพิวเตอร์มีอาการกระพริบ",
+ "Cannot power on with battery only": "เครื่องไม่สามารถเปิดด้วยแบตเตอรี่อย่างเดียวได้",
+ "Battery Drain fast": "แบตเตอรี่หมดเร็วผิดปกติ",
+ "Auto shutdown after loading to windows": "เครื่องดับเองหลังเข้า Windows",
+ "Auto restart": "เครื่องรีสตาร์ทเอง",
+ "Freeze during operate / Slow performance": "เครื่องค้างหรือทำงานช้าระหว่างใช้งาน",
+ "Noise sound from speaker": "ลำโพงมีเสียงรบกวน",
+ "Speaker no sound": "ลำโพงไม่มีเสียง",
+ "microphone not work": "ไมโครโฟนใช้งานไม่ได้",
+ "Bluetooth connected": "การเชื่อมต่อ Bluetooth ผิดปกติ",
+ "Overheating": "เครื่องมีความร้อนสูงผิดปกติ",
+ "USB not work": "พอร์ต USB ใช้งานไม่ได้",
+ "Fan noise / high speed": "พัดลมมีเสียงดังหรือหมุนเร็วผิดปกติ",
+ "WIFI not detect": "ไม่พบสัญญาณ Wi-Fi",
+ "WIFI speed drop": "ความเร็ว Wi-Fi ลดลง",
+ "Touchscreen": "หน้าจอสัมผัสใช้งานไม่ได้",
+ "Dim Display": "หน้าจอมืด",
+ "LAN not work": "พอร์ต LAN ใช้งานไม่ได้",
+ "Secure boot": "ไม่สามารถเปิดใช้งาน Secure Boot ได้",
+ "System cannot shutdown or mc shutdown but power still deliver": "ปิดเครื่องไม่สนิท หรือปิดเครื่องแล้วไฟยังติดอยู่",
+ "GPU not detect": "ตรวจไม่พบการ์ดจอ",
+ "RMON": "จอภาพ Lenovo ผิดปกติและต้องการเปลี่ยนจอ",
+ "Slow boot Logo Lenovo": "เครื่องค้างที่โลโก้ Lenovo หรือบูตช้า",
+ "Blacklight Keyboard": "ไฟแป้นพิมพ์ (Backlight) ไม่ติด",
+ "Cannot adjust LCD brightness": "ไม่สามารถปรับความสว่างหน้าจอได้",
+ "Cannot connect to Ext Monitor": "ไม่สามารถเชื่อมต่อจอภายนอกได้",
+ "Cannot connected 5G WIFI": "ไม่สามารถเชื่อมต่อ Wi-Fi 5GHz ได้",
+ "Fan no spin": "พัดลมไม่หมุน"
+};
+
+  const EMAIL = {
+    th: {
+      subject: function (no) { return 'Lenovo Technical Support - Case No. ' + no; },
+      top: ['เรียน ลูกค้าที่เคารพ', 'ขอขอบพระคุณที่ท่านได้ติดต่อมายัง Lenovo Technical Support', '',
+        'เพื่อเป็นการติดตามและดำเนินการด้านการสนับสนุนทางเทคนิค กรุณาตรวจสอบรายละเอียดเคสดังต่อไปนี้:'],
+      done: 'การตรวจสอบและแก้ไขเบื้องต้นที่ดำเนินการแล้ว:',
+      bottom: [
+        'หมายเหตุสำคัญก่อนการเปลี่ยนอุปกรณ์',
+        '- หากเครื่องมีการเปิดใช้งาน BitLocker แนะนำให้ลูกค้าทำการ Suspend BitLocker ทุกครั้ง เนื่องจากการเปลี่ยน Mainboard หรือ Storage จะมีผลโดยตรงต่อ BitLocker, Microsoft Office (Account Sign-in), AutoPilot และระบบความปลอดภัยอื่น ๆ ของ Mainboard',
+        '- กรุณาเตรียม User ID และ Password ให้พร้อมสำหรับการ Activate / Log-in หลังการเปลี่ยนอุปกรณ์',
+        '- แนะนำให้ทำการสำรองข้อมูล (Backup) ทุกครั้งก่อนที่ช่างจะเข้าบริการ Onsite เพื่อป้องกันความเสียหายหรือข้อมูลสูญหาย',
+        '', 'ขอขอบคุณและขอแสดงความนับถือ,', '{AGENT}',
+        'เลอโนโวพรีเมี่ยมแคร์ซัพพอร์ต',
+        '1800-012-251 (เบอร์โทรฟรี) 02-028-1508 (คิดค่าบริการตามระบบเครือข่าย)',
+        'บริการตลอด 24 ชั่วโมง ทุกวัน (รวมวันหยุดนักขัตฤกษ์)',
+        'อีเมล: premcareth@lenovo.com', '',
+        'เลอโนโวเทคนิคอลซัพพอร์ต สำหรับผลิตภัณฑ์เลอโนโวของลูกค้าทั่วไปและกลุ่มองค์กร:',
+        '1800-012-220 (เบอร์โทรฟรี) 0-2104-0792 (คิดค่าบริการตามระบบเครือข่าย)',
+        'บริการทุกวันจันทร์ - ศุกร์ 9:00น. - 18:00น. (ปิดวันหยุดราชการ)',
+        'อีเมล: aseanth@lenovo.com', 'เว็บไซต์: https://support.lenovo.com', '',
+        'หมายเหตุ: โปรดทราบว่าอีเมลใด ๆ ที่มีไฟล์แนบเกินกว่า 15 MB จะไม่สามารถส่งถึงเราได้ เนื่องจากข้อจำกัดของขนาดไฟล์แนบ',
+        'หากเจ้าหน้าที่ฝ่ายสนับสนุนด้านเทคนิคไม่สามารถแก้ไขข้อกังวลของคุณได้คุณสามารถติดต่อผู้จัดการของเราโดยตรงทางอีเมล: CAP_manager@lenovo.com',
+      ],
+    },
+    en: {
+      subject: function (no) { return 'Lenovo Technical Support - Case No. ' + no; },
+      top: ['Dear Valued Customer,', 'Thank you for contacting Lenovo Technical Support.', '',
+        'For follow-up and technical support, please review the case details below:'],
+      done: 'Troubleshooting performed:',
+      bottom: [
+        'Important notes before any part replacement',
+        '- If BitLocker is enabled on your device, we recommend suspending BitLocker every time, because replacing the Mainboard or Storage directly affects BitLocker, Microsoft Office (account sign-in), AutoPilot and other Mainboard-related security features.',
+        '- Please have your User ID and Password ready for activation / log-in after the replacement.',
+        '- Please back up your data before the engineer visits for onsite service, to prevent damage or data loss.',
+        '', 'Thank you and best regards,', '{AGENT}',
+        'Lenovo Premium Care Support',
+        '1800-012-251 (toll-free) 02-028-1508 (charged according to your network provider)',
+        'Available 24 hours a day, every day (including public holidays)',
+        'Email: premcareth@lenovo.com', '',
+        'Lenovo Technical Support for Lenovo products, for consumers and organizations:',
+        '1800-012-220 (toll-free) 0-2104-0792 (charged according to your network provider)',
+        'Monday - Friday, 9:00 - 18:00 (closed on public holidays)',
+        'Email: aseanth@lenovo.com', 'Website: https://support.lenovo.com', '',
+        'Note: Emails with attachments larger than 15 MB cannot be delivered to us because of the attachment size limit.',
+        'If our technical support team is unable to resolve your concern, you may contact our manager directly by email: CAP_manager@lenovo.com',
+      ],
+    },
+  };
+
+  // s = same shape as buildNote (customer, machine, case, symptoms); content = text for the "content" part (optional)
+  function emailContent(s, lang) {
+    const out = [];
+    (s.symptoms || []).forEach(function (sl) {
+      if (!sl.symptom) return;
+      const lines = stepLines(sl.symptom, sl.results);
+      if (lines.length) out.push(sl.symptom.title, lines.join('\n'));
+    });
+    return out.length ? EMAIL[lang].done + '\n' + out.join('\n') : '';
+  }
+  function emailProblem(s, lang) {
+    return (s.symptoms || []).filter(function (sl) { return sl.symptom; }).map(function (sl) {
+      return lang === 'th' ? (TH_SYMPTOM[sl.symptom.name] || sl.symptom.title) : sl.symptom.title;
+    }).join(', ');
+  }
+  function buildEmail(s, lang, content) {
+    const T = EMAIL[lang] || EMAIL.th;
+    const v = function (x) { return (x || '').trim(); };
+    const k = s.case || {};
+    const body = [].concat(T.top, [
+      'Case No.: ' + v(k.no),
+      'Serial No.: ' + v((s.machine || {}).serial).toUpperCase(),
+      'Problem: ' + emailProblem(s, lang), '',
+      content === undefined ? emailContent(s, lang) : content, '',
+    ], T.bottom.map(function (l) { return l.replace('{AGENT}', v(k.agent)); }));
+    return { subject: T.subject(v(k.no)), body: body.join('\n') };
+  }
+
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
       buildModel: buildModel, buildNote: buildNote, resultLabel: resultLabel, stepLines: stepLines,
-      addressText: addressText, polish: polish, mergeNote: mergeNote, CHOICES: CHOICES,
+      addressText: addressText, polish: polish, mergeNote: mergeNote, buildEmail: buildEmail, CHOICES: CHOICES,
     };
   }
   if (typeof document === 'undefined') return;
@@ -678,6 +803,41 @@
       try { localStorage.setItem('pd-agent-name', $('agent').value); } catch (e) { /* ignore */ }
     });
 
+
+    /* --- e-mail draft: pop-up, Thai / English, editable, with Copy --- */
+    const mail = { lang: 'th', draft: { th: null, en: null } };   // draft = {subject, body}; null = not generated yet
+    function mailFill(force) {
+      const l = mail.lang;
+      if (force || !mail.draft[l]) mail.draft[l] = buildEmail(noteState(), l);
+      $('mailSubject').value = mail.draft[l].subject;
+      $('mailBody').value = mail.draft[l].body;
+      ['th', 'en'].forEach(function (x) {
+        $('mail_' + x).classList.toggle('sel', x === l);
+        $('mail_' + x).setAttribute('aria-pressed', x === l ? 'true' : 'false');
+      });
+    }
+    function mailSave() { mail.draft[mail.lang] = { subject: $('mailSubject').value, body: $('mailBody').value }; }
+    function mailOpen() { $('emailModal').hidden = false; mailFill(false); $('mailBody').focus(); }
+    function mailClose() { $('emailModal').hidden = true; mailSave(); }
+    $('emailBtn').addEventListener('click', mailOpen);
+    $('mailClose').addEventListener('click', mailClose);
+    $('emailModal').addEventListener('mousedown', function (e) { if (e.target === $('emailModal')) mailClose(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('emailModal').hidden) mailClose(); });
+    ['th', 'en'].forEach(function (l) {
+      $('mail_' + l).addEventListener('click', function () { mailSave(); mail.lang = l; mailFill(false); });
+    });
+    $('mailRegen').addEventListener('click', function () {
+      if (confirm('Rebuild this e-mail from the current case data? Your edits to it will be lost.')) mailFill(true);
+    });
+    $('mailCopy').addEventListener('click', function () {
+      const b = $('mailCopy');
+      copyText($('mailBody').value).then(function () { flash(b, 'Copied'); }, function () { flash(b, 'Copy failed'); });
+    });
+    $('mailCopySubject').addEventListener('click', function () {
+      const b = $('mailCopySubject');
+      copyText($('mailSubject').value).then(function () { flash(b, 'Copied'); }, function () { flash(b, 'Copy failed'); });
+    });
+
     /* --- customer / machine fields --- */
     Object.keys(BIND).forEach(function (id) {
       const target = BIND[id];
@@ -1035,6 +1195,7 @@
       resetAddress();
       $('note').value = '';
       lastNote = '';
+      mail.draft = { th: null, en: null };
       problemDirty = false;
       symBox.refresh();
       renderSteps();

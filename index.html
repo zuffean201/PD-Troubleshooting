@@ -82,7 +82,7 @@
 
     <div class="col">
       <section class="card" id="problemCard">
-        <h2>Symptom select</h2>
+        <div class="card-head"><h2>Symptom select</h2><button id="emailBtn" class="btn small" type="button">✉ Draft email</button></div>
         <div class="symrow">
           <div class="field"><span class="lbl">Reported Symptom</span><div id="symptomBox"></div></div>
           <label>Problem description
@@ -118,6 +118,28 @@
       </section>
     </div>
   </main>
+
+  <div id="emailModal" class="modal" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-label="Email draft">
+      <div class="card-head">
+        <h2>Email draft</h2>
+        <div class="mail-tools">
+          <span class="seg" role="group" aria-label="Language">
+            <button id="mail_th" class="btn small sel" type="button" aria-pressed="true">ไทย</button><button id="mail_en" class="btn small" type="button" aria-pressed="false">English</button>
+          </span>
+          <button id="mailClose" class="btn ghost small" type="button" aria-label="Close">✕</button>
+        </div>
+      </div>
+      <label>Subject <input id="mailSubject" autocomplete="off"></label>
+      <textarea id="mailBody" rows="26" spellcheck="false" aria-label="Email body"></textarea>
+      <p class="muted small-text">Built from the case data (Case No., Serial No., symptoms, steps done, Agent Name). Edit the text freely, especially the content part, then Copy. Regenerate rebuilds it.</p>
+      <div class="mail-foot">
+        <button id="mailRegen" class="btn ghost small" type="button">Regenerate</button>
+        <button id="mailCopySubject" class="btn ghost small" type="button">Copy subject</button>
+        <button id="mailCopy" class="btn small" type="button">Copy</button>
+      </div>
+    </div>
+  </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script>window.XLSX || document.write('<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"><\/script>')</script>
