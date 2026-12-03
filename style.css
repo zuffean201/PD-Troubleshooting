@@ -202,3 +202,7 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .seg .btn:last-child { border-radius: 0 8px 8px 0; margin-left: -1px; }
 .seg .btn.sel { background: var(--accent); color: #fff; }
 .mail-foot { display: flex; gap: 8px; justify-content: flex-end; }
+
+label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 12.5px; }
+label.check input { width: auto; }
+.card-head .notetype { width: auto; display: inline-block; padding: 4px 8px; font-size: 12.5px; margin-right: 6px; }

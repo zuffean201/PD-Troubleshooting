@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'v2026-12-03a';
+  const VERSION = 'v2026-12-03b';
 
   /* ---------- text polish: spelling and capital letters for everything shown / put in the case note ---------- */
 
@@ -159,16 +159,46 @@
     const v = function (x) { return (x || '').trim(); };
     const c = s.customer, m = s.machine;
     const k = s.case || {};
+    if (s.noteType === 'customer') {          // Customer follow up
+      return [
+        'Inbound >> Customer follow up case',
+        'Update by: ' + v(k.agent),
+        'Time/Date: ' + v(k.time),
+        'Case: ' + v(k.no),
+        '',
+        'Customer Follow up description:',
+        '- ',
+        '',
+        'Caller Name: ' + v(c.name),
+        'Contact Number: ' + v(c.phone),
+        '',
+        'Resolution:',
+      ].join('\n');
+    }
+    if (s.noteType === 'agent') {             // Agent follow up
+      const who = v(c.name) ? ' > K. ' + v(c.name) : '';
+      return [
+        'Outbound >> Agent follow up case',
+        'Follow up by: ' + v(k.agent),
+        'Time/Date: ' + v(k.time),
+        'Case: ' + v(k.no),
+        '',
+        'Follow up description:',
+        '- Call ' + v(c.phone) + who + ' Pick-up the call',
+        '',
+        'Resolution:',
+      ].join('\n');
+    }
     const L = [
       (v(k.channel) || 'Inbound/Outbound') + ' >> Case No: ' + v(k.no),
       '',
       'Time/Date: ' + v(k.time),
       'Agent Name: ' + v(k.agent),
       'Contact ID:',
-      'Customer Name: ' + v(c.name), ' -- email phonetically confirmed',
+      'Customer Name: ' + v(c.name),
       'Contact Number: ' + v(c.phone),
       'Alternative: ' + (v(c.alt) || 'N'),
-      'Email: ' + v(c.email),
+      'Email: ' + v(c.email) + (v(c.email) && c.phonetic ? ' -- email phonetically confirmed' : ''),
       'Complete Address: ' + addressText(c, s.addr),
       '',
       'Serial Number: ' + v(m.serial).toUpperCase(),
@@ -323,13 +353,14 @@
       subject: function (no) { return 'Lenovo Technical Support - Case No. ' + no; },
       top: ['เรียน ลูกค้าที่เคารพ', 'ขอขอบพระคุณที่ท่านได้ติดต่อมายัง Lenovo Technical Support', '',
         'เพื่อเป็นการติดตามและดำเนินการด้านการสนับสนุนทางเทคนิค กรุณาตรวจสอบรายละเอียดเคสดังต่อไปนี้:'],
-      done: 'การตรวจสอบและแก้ไขเบื้องต้นที่ดำเนินการแล้ว:',
+      lead: 'ทางทีมงานขอความกรุณาท่านดำเนินการตรวจสอบและแก้ไขปัญหาเบื้องต้นตามขั้นตอนดังต่อไปนี้:',
+      step: 'ขั้นตอนที่ ', sym: 'อาการที่ ',
       bottom: [
         'หมายเหตุสำคัญก่อนการเปลี่ยนอุปกรณ์',
+        '- โปรดทราบว่าอีเมลใด ๆ ที่มีไฟล์แนบเกินกว่า 15 MB จะไม่สามารถส่งถึงเราได้ เนื่องจากข้อจำกัดของขนาดไฟล์แนบ',
         '- หากเครื่องมีการเปิดใช้งาน BitLocker แนะนำให้ลูกค้าทำการ Suspend BitLocker ทุกครั้ง เนื่องจากการเปลี่ยน Mainboard หรือ Storage จะมีผลโดยตรงต่อ BitLocker, Microsoft Office (Account Sign-in), AutoPilot และระบบความปลอดภัยอื่น ๆ ของ Mainboard',
         '- กรุณาเตรียม User ID และ Password ให้พร้อมสำหรับการ Activate / Log-in หลังการเปลี่ยนอุปกรณ์',
-        '- แนะนำให้ทำการสำรองข้อมูล (Backup) ทุกครั้งก่อนที่ช่างจะเข้าบริการ Onsite เพื่อป้องกันความเสียหายหรือข้อมูลสูญหาย', '',
-        'หมายเหตุ: โปรดทราบว่าอีเมลใด ๆ ที่มีไฟล์แนบเกินกว่า 15 MB จะไม่สามารถส่งถึงเราได้ เนื่องจากข้อจำกัดของขนาดไฟล์แนบ', '',
+        '- แนะนำให้ทำการสำรองข้อมูล (Backup) ทุกครั้งก่อนที่ช่างจะเข้าบริการ Onsite เพื่อป้องกันความเสียหายหรือข้อมูลสูญหาย',
         '', 'ขอขอบคุณและขอแสดงความนับถือ,', '{AGENT}',
         'เลอโนโวพรีเมี่ยมแคร์ซัพพอร์ต',
         '1800-012-251 (เบอร์โทรฟรี) 02-028-1508 (คิดค่าบริการตามระบบเครือข่าย)',
@@ -346,13 +377,14 @@
       subject: function (no) { return 'Lenovo Technical Support - Case No. ' + no; },
       top: ['Dear Valued Customer,', 'Thank you for contacting Lenovo Technical Support.', '',
         'For follow-up and technical support, please review the case details below:'],
-      done: 'Troubleshooting performed:',
+      lead: 'Please carry out the following basic troubleshooting steps:',
+      step: 'Step ', sym: 'Symptom ',
       bottom: [
         'Important notes before any part replacement',
+        '- Please note that any email with attachments larger than 15 MB cannot be delivered to us because of the attachment size limit.',
         '- If BitLocker is enabled on your device, we recommend suspending BitLocker every time, because replacing the Mainboard or Storage directly affects BitLocker, Microsoft Office (account sign-in), AutoPilot and other Mainboard-related security features.',
         '- Please have your User ID and Password ready for activation / log-in after the replacement.',
-        '- Please back up your data before the engineer visits for onsite service, to prevent damage or data loss.', '',
-        'Note: Emails with attachments larger than 15 MB cannot be delivered to us because of the attachment size limit.', '',
+        '- Please back up your data before the engineer visits for onsite service, to prevent damage or data loss.',
         '', 'Thank you and best regards,', '{AGENT}',
         'Lenovo Premium Care Support',
         '1800-012-251 (toll-free) 02-028-1508 (charged according to your network provider)',
@@ -367,15 +399,46 @@
     },
   };
 
-  // s = same shape as buildNote (customer, machine, case, symptoms); content = text for the "content" part (optional)
-  function emailContent(s, lang) {
-    const out = [];
-    (s.symptoms || []).forEach(function (sl) {
-      if (!sl.symptom) return;
-      const lines = stepLines(sl.symptom, sl.results);
-      if (lines.length) out.push(sl.symptom.title, lines.join('\n'));
+  // Guide sheet rows -> {symptom: {intro, closing, steps:[{aud, head:{th,en}, text:{th,en}}]}}
+  function buildGuide(rows) {
+    const g = {};
+    const str = function (x) { return x == null ? '' : String(x).trim(); };
+    rows.forEach(function (r) {
+      const f = {};
+      Object.keys(r).forEach(function (k) { f[k.trim().toLowerCase()] = r[k]; });
+      const name = str(f.symptom);
+      if (!name) return;
+      const e = g[name] || (g[name] = { intro: {}, closing: {}, steps: [] });
+      const no = str(f['step no']);
+      const th = str(f['instructions (step by step)']), en = str(f['instructions (en)']);
+      if (no === 'Intro') e.intro = { th: th, en: en };
+      else if (no === 'Closing') e.closing = { th: th, en: en };
+      else e.steps.push({ aud: str(f.audience) || 'Customer', head: { th: str(f.heading), en: str(f['heading (en)']) }, text: { th: th, en: en } });
     });
-    return out.length ? EMAIL[lang].done + '\n' + out.join('\n') : '';
+    return g;
+  }
+
+  // s = same shape as buildNote (customer, machine, case, symptoms, guide). The content is the step-by-step guide
+  // of the chosen symptoms (what the customer should do), not the results the agent clicked.
+  function emailContent(s, lang) {
+    const T = EMAIL[lang];
+    const items = (s.symptoms || []).filter(function (sl) { return sl.symptom && s.guide && s.guide[sl.symptom.name]; });
+    if (!items.length) return '';
+    const L = [T.lead, ''];
+    items.forEach(function (sl, i) {
+      const g = s.guide[sl.symptom.name];
+      if (items.length > 1) L.push(T.sym + (i + 1) + ': ' + (lang === 'th' ? (TH_SYMPTOM[sl.symptom.name] || sl.symptom.title) : sl.symptom.title), '');
+      let k = 0;
+      g.steps.forEach(function (st) {
+        if (st.aud !== 'Customer') return;
+        k++;
+        L.push(T.step + k + ': ' + (st.head[lang] || st.head.th), st.text[lang] || st.text.th, '');
+      });
+    });
+    const cl = s.guide[items[0].symptom.name].closing;
+    if (cl && (cl[lang] || cl.th)) L.push(cl[lang] || cl.th);
+    else L.pop();
+    return L.join('\n');
   }
   function emailProblem(s, lang) {
     return (s.symptoms || []).filter(function (sl) { return sl.symptom; }).map(function (sl) {
@@ -398,7 +461,7 @@
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
       buildModel: buildModel, buildNote: buildNote, resultLabel: resultLabel, stepLines: stepLines,
-      addressText: addressText, polish: polish, mergeNote: mergeNote, buildEmail: buildEmail, CHOICES: CHOICES,
+      addressText: addressText, polish: polish, buildGuide: buildGuide, mergeNote: mergeNote, buildEmail: buildEmail, CHOICES: CHOICES,
     };
   }
   if (typeof document === 'undefined') return;
@@ -430,6 +493,24 @@
       try { document.execCommand('copy') ? resolve() : reject(); } catch (e) { reject(e); }
       document.body.removeChild(ta);
     });
+  }
+  // Copy as plain text AND as HTML (one <div> per line, <br> for empty lines): rich-text editors (Outlook, CRM
+  // timelines, web mail) drop single blank lines when they receive plain text only.
+  function copyRich(text) {
+    const esc = function (t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+    const html = text.split(/\r?\n/).map(function (l) {
+      if (!l.trim()) return '<div><br></div>';
+      return '<div>' + esc(l).replace(/^ +/, function (m) { return '&nbsp;'.repeat(m.length); }) + '</div>';
+    }).join('');
+    if (navigator.clipboard && navigator.clipboard.write && typeof ClipboardItem !== 'undefined') {
+      try {
+        return navigator.clipboard.write([new ClipboardItem({
+          'text/plain': new Blob([text], { type: 'text/plain' }),
+          'text/html': new Blob([html], { type: 'text/html' }),
+        })]).catch(function () { return copyText(text); });
+      } catch (e) { /* fall through */ }
+    }
+    return copyText(text);
   }
   function flash(btn, msg) {
     const old = btn.textContent;
@@ -465,7 +546,8 @@
       return starts.concat(rest);
     }
     function render() {
-      shown = matches();
+      const all = matches();
+      shown = all.slice(0, 200);
       list.textContent = '';
       if (!shown.length) {
         list.appendChild(el('li', { class: 'combo-empty', text: 'No match' }));
@@ -482,6 +564,7 @@
         li.addEventListener('mousedown', function (e) { e.preventDefault(); choose(it); });
         list.appendChild(li);
       });
+      if (all.length > shown.length) list.appendChild(el('li', { class: 'combo-empty', text: (all.length - shown.length) + ' more … keep typing to narrow the list' }));
       if (hi >= 0) {
         input.setAttribute('aria-activedescendant', id + '-' + hi);
         const h = list.children[hi];
@@ -655,6 +738,7 @@
 
   function init() {
     let model = [];
+    let guide = Array.isArray(root.PD_GUIDE) ? buildGuide(root.PD_GUIDE) : {};   // e-mail content (Guide sheet)
     let lastNote = '';          // the note as last generated; hand edits are merged with each new version
     let problemDirty = false;   // the problem description was typed by hand: stop filling it from the symptoms
     const state = freshState();
@@ -662,7 +746,8 @@
     function freshState() {
       return {
         case: { channel: '', no: '', agent: '', time: '' },
-        customer: { name: '', phone: '', alt: '', email: '', address: '' },
+        customer: { name: '', phone: '', alt: '', email: '', address: '', phonetic: true },
+        noteType: 'new',
         machine: { serial: '', mtm: '', model: '', warranty: '' },
         addr: { province: '', district: '', sub: '', zip: '' },
         problem: '',
@@ -684,6 +769,7 @@
     /* --- case note --- */
     function noteState() {
       return Object.assign({}, state, {
+        guide: guide,
         symptoms: state.slots.map(function (sl) { return { symptom: model[sl.idx] || null, results: sl.results }; }),
       });
     }
@@ -694,6 +780,21 @@
       lastNote = gen;
     }
     $('regenNote').addEventListener('click', function () { $('note').value = ''; lastNote = ''; updateNote(); });
+    $('noteType').addEventListener('change', function () {
+      const edited = $('note').value !== lastNote;
+      if (edited && !confirm('Changing the note type rebuilds the note and removes your edits. Continue?')) {
+        $('noteType').value = state.noteType;
+        return;
+      }
+      state.noteType = $('noteType').value;
+      $('note').value = '';
+      lastNote = '';
+      updateNote();
+    });
+    $('emailPhonetic').addEventListener('change', function () {
+      state.customer.phonetic = $('emailPhonetic').checked;
+      updateNote();
+    });
     /* --- optional log file: every Copy also appends the note to a text file the agent picked (Chrome / Edge) ---
      * The browser asks the agent to choose the file once; the page can never open any other path.
      * Only the file handle is remembered (IndexedDB), never the note text. */
@@ -771,7 +872,7 @@
       const text = $('note').value;
       const perm = logHandle ? logPermission(true) : null;        // asked right away, while the click is still fresh
       let copied = true;
-      try { await copyText(text); } catch (e) { copied = false; }
+      try { await copyRich(text); } catch (e) { copied = false; }
       let msg = copied ? 'Copied' : 'Copy failed';
       if (logHandle) {
         try {
@@ -830,7 +931,7 @@
     });
     $('mailCopy').addEventListener('click', function () {
       const b = $('mailCopy');
-      copyText($('mailBody').value).then(function () { flash(b, 'Copied'); }, function () { flash(b, 'Copy failed'); });
+      copyRich($('mailBody').value).then(function () { flash(b, 'Copied'); }, function () { flash(b, 'Copy failed'); });
     });
     $('mailCopySubject').addEventListener('click', function () {
       const b = $('mailCopySubject');
@@ -847,26 +948,53 @@
       input.addEventListener('change', handler);
     });
 
-    /* --- address: province > district > subdistrict (type to search), postcode --- */
+    /* --- address: pick the subdistrict first; district and province follow (type to search), postcode --- */
     const ADDR = Array.isArray(root.TH_ADDRESS) ? root.TH_ADDRESS : [];
     let collator;
     try { collator = new Intl.Collator('en'); } catch (e) { collator = { compare: function (a, b) { return a < b ? -1 : a > b ? 1 : 0; } }; }
     const provinces = ADDR.slice().sort(function (a, b) { return collator.compare(a.n, b.n); });
-    const provinceItems = provinces.map(function (p, i) { return { label: p.n, value: i }; });
-    let districts = [], subs = [], districtItems = [], subItems = [];
+    const DISTS = [], SUBS = [];
+    provinces.forEach(function (p, pi) {
+      p.d.forEach(function (d) {
+        const di = DISTS.length;
+        DISTS.push({ n: d.n, pi: pi, zips: Array.from(new Set(d.s.map(function (x) { return x[1]; }))).sort() });
+        d.s.forEach(function (x) { SUBS.push({ n: x[0], zip: x[1], di: di, pi: pi }); });
+      });
+    });
+    SUBS.forEach(function (s, i) { s.id = i; });
+    const SUBS_SORTED = SUBS.slice().sort(function (x, y) { return collator.compare(x.n, y.n) || x.id - y.id; });
+    const DISTS_SORTED = DISTS.map(function (d, i) { return i; }).sort(function (x, y) { return collator.compare(DISTS[x].n, DISTS[y].n) || x - y; });
+    const cur = { pi: -1, di: -1, si: -1 };
 
-    // two entries with the same English name get the postcode (then #n) added so they can be told apart
-    function makeItems(list, nameOf, hintOf) {
-      const seen = {};
+    // entries with the same English name get the postcode (then #n) added so they can be told apart
+    function labelled(list, nameOf, hintOf, metaOf, hayOf, idOf) {
+      const seen = {}, used = {};
       list.forEach(function (x) { seen[nameOf(x)] = (seen[nameOf(x)] || 0) + 1; });
-      const used = {};
-      return list.map(function (x, i) {
+      return list.map(function (x) {
         const n = nameOf(x);
-        let l = seen[n] > 1 ? n + ' (' + hintOf(x) + ')' : n;
+        const l = seen[n] > 1 ? n + ' (' + hintOf(x) + ')' : n;
         used[l] = (used[l] || 0) + 1;
-        return { label: used[l] > 1 ? l + ' #' + used[l] : l, value: i, hay: n };
+        return { label: used[l] > 1 ? l + ' #' + used[l] : l, value: idOf(x), hay: hayOf(x), meta: metaOf(x) };
       });
     }
+    function subItems() {
+      let list = SUBS_SORTED;
+      if (cur.di >= 0) list = list.filter(function (s) { return s.di === cur.di; });
+      else if (cur.pi >= 0) list = list.filter(function (s) { return s.pi === cur.pi; });
+      const showWhere = cur.di < 0;
+      return labelled(list, function (s) { return s.n; }, function (s) { return s.zip; },
+        function (s) { return showWhere ? DISTS[s.di].n + ', ' + provinces[s.pi].n : s.zip; },
+        function (s) { return s.n + ' ' + DISTS[s.di].n + ' ' + provinces[s.pi].n; }, function (s) { return s.id; });
+    }
+    function distItems() {
+      let ids = DISTS_SORTED;
+      if (cur.pi >= 0) ids = ids.filter(function (i) { return DISTS[i].pi === cur.pi; });
+      return labelled(ids, function (i) { return DISTS[i].n; }, function (i) { return DISTS[i].zips[0]; },
+        function (i) { return cur.pi < 0 ? provinces[DISTS[i].pi].n : ''; },
+        function (i) { return DISTS[i].n + ' ' + provinces[DISTS[i].pi].n; }, function (i) { return i; });
+    }
+    const provItems = provinces.map(function (p, i) { return { label: p.n, value: i }; });
+
     function setAddrLabels(bkk) {
       $('districtLabel').textContent = bkk === null ? 'District' : bkk ? 'District (Khet)' : 'District (Amphoe)';
       $('subdistrictLabel').textContent = bkk === null ? 'Subdistrict' : bkk ? 'Subdistrict (Khwaeng)' : 'Subdistrict (Tambon)';
@@ -877,53 +1005,55 @@
       zsel.appendChild(el('option', { value: '', text: '–' }));
       zips.forEach(function (z) { zsel.appendChild(el('option', { value: z, text: z })); });
       zsel.disabled = !zips.length;
+      state.addr.zip = '';
       if (zips.length === 1) { zsel.value = zips[0]; state.addr.zip = zips[0]; }
     }
+    // show cur.* in the three boxes, the postcode list and the case note
+    function paintAddr() {
+      const p = cur.pi >= 0 ? provinces[cur.pi] : null, d = cur.di >= 0 ? DISTS[cur.di] : null, s = cur.si >= 0 ? SUBS[cur.si] : null;
+      provCombo.set(p ? { label: p.n, value: cur.pi } : null);
+      distCombo.set(d ? { label: d.n, value: cur.di } : null);
+      subCombo.set(s ? { label: s.n, value: cur.si } : null);
+      state.addr = { province: p ? p.n : '', district: d ? d.n : '', sub: s ? s.n : '', zip: '' };
+      fillZips(s ? [s.zip] : d ? d.zips : []);
+      setAddrLabels(p ? p.n === 'Bangkok' : null);
+      updateNote();
+    }
 
-    const provCombo = combobox({
+    const subCombo = combobox({
       placeholder: 'Type to search',
-      items: function () { return provinceItems; },
+      items: subItems,
       onSelect: function (it) {
-        const prov = it ? provinces[it.value] : null;
-        state.addr = { province: prov ? prov.n : '', district: '', sub: '', zip: '' };
-        districts = prov ? prov.d.slice().sort(function (a, b) { return collator.compare(a.n, b.n); }) : [];
-        districtItems = makeItems(districts, function (d) { return d.n; }, function (d) { return d.s[0][1]; });
-        subs = []; subItems = [];
-        distCombo.reset(!districts.length);
-        subCombo.reset(true);
-        fillZips([]);
-        setAddrLabels(prov ? prov.n === 'Bangkok' : null);
-        updateNote();
+        if (!it) { cur.si = -1; }
+        else { const s = SUBS[it.value]; cur.si = s.id; cur.di = s.di; cur.pi = s.pi; }
+        paintAddr();
       },
     });
     const distCombo = combobox({
       placeholder: 'Type to search',
-      items: function () { return districtItems; },
+      items: distItems,
       onSelect: function (it) {
-        const d = it ? districts[it.value] : null;
-        state.addr.district = d ? d.n : '';
-        state.addr.sub = ''; state.addr.zip = '';
-        subs = d ? d.s.slice().sort(function (a, b) { return collator.compare(a[0], b[0]); }) : [];
-        subItems = makeItems(subs, function (x) { return x[0]; }, function (x) { return x[1]; });
-        subCombo.reset(!subs.length);
-        // postcode list = every postcode used in this district (picking a subdistrict fills it in)
-        fillZips(d ? Array.from(new Set(d.s.map(function (x) { return x[1]; }))).sort() : []);
-        updateNote();
+        if (!it) { cur.di = -1; cur.si = -1; }
+        else {
+          cur.di = it.value; cur.pi = DISTS[it.value].pi;
+          if (cur.si >= 0 && SUBS[cur.si].di !== cur.di) cur.si = -1;
+        }
+        paintAddr();
       },
     });
-    const subCombo = combobox({
+    const provCombo = combobox({
       placeholder: 'Type to search',
-      items: function () { return subItems; },
+      items: function () { return provItems; },
       onSelect: function (it) {
-        const sub = it ? subs[it.value] : null;
-        state.addr.sub = sub ? sub[0] : '';
-        if (sub) { $('postcode').value = sub[1]; state.addr.zip = sub[1]; }
-        updateNote();
+        const pi = it ? it.value : -1;
+        if (pi !== cur.pi) { cur.di = -1; cur.si = -1; }
+        cur.pi = pi;
+        paintAddr();
       },
     });
-    $('provinceCombo').appendChild(provCombo.el);
-    $('districtCombo').appendChild(distCombo.el);
     $('subdistrictCombo').appendChild(subCombo.el);
+    $('districtCombo').appendChild(distCombo.el);
+    $('provinceCombo').appendChild(provCombo.el);
 
     $('postcode').addEventListener('change', function () {
       state.addr.zip = $('postcode').value;
@@ -931,11 +1061,9 @@
     });
 
     function resetAddress() {
+      cur.pi = cur.di = cur.si = -1;
       state.addr = { province: '', district: '', sub: '', zip: '' };
-      districts = []; subs = []; districtItems = []; subItems = [];
-      provCombo.reset(!provinces.length);
-      distCombo.reset(true);
-      subCombo.reset(true);
+      [provCombo, distCombo, subCombo].forEach(function (c) { c.reset(!provinces.length); });
       fillZips([]);
       setAddrLabels(null);
       $('addrHint').hidden = provinces.length > 0;
@@ -1141,6 +1269,7 @@
       }
       const wb = XLSX.read(buf, { type: 'array' });
       const ws = wb.Sheets.Steps || wb.Sheets[wb.SheetNames[0]];
+      if (wb.Sheets.Guide) guide = buildGuide(XLSX.utils.sheet_to_json(wb.Sheets.Guide, { defval: '' }));
       applyModel(buildModel(XLSX.utils.sheet_to_json(ws, { defval: '' })), label);
     }
 
@@ -1188,6 +1317,8 @@
       Object.keys(BIND).forEach(function (id) { if (id !== 'agent' && $(id)) $(id).value = ''; });   // Agent Name stays
       $('problem').value = '';
       $('stampTime').value = '';
+      $('noteType').value = 'new';
+      $('emailPhonetic').checked = true;
       const fresh = freshState();
       fresh.case.agent = state.case.agent;
       Object.keys(fresh).forEach(function (k) { state[k] = fresh[k]; });

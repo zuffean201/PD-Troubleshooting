@@ -34,6 +34,7 @@
               <option value="">–</option>
               <option value="Inbound">Inbound</option>
               <option value="Outbound">Outbound</option>
+              <option value="E-Ticket">E-Ticket</option>
             </select>
           </label>
           <label>Case No.<input id="caseNo" autocomplete="off"></label>
@@ -67,10 +68,11 @@
           <label>Contact Number<input id="contactNumber" autocomplete="off" inputmode="tel"></label>
           <label>Alternative Number<input id="altNumber" autocomplete="off" inputmode="tel" placeholder="N/A"></label>
           <label>Email<input id="email" autocomplete="off" inputmode="email"></label>
+          <label class="check wide"><input type="checkbox" id="emailPhonetic" checked> Email confirmed phonetically (adds “-- email phonetically confirmed” after the email in the note)</label>
           <label class="wide">Address<textarea id="address" rows="2" autocomplete="off" placeholder="House No., Village, Alley, Road"></textarea></label>
-          <div class="field"><span class="lbl">Province</span><div id="provinceCombo"></div></div>
-          <div class="field"><span class="lbl" id="districtLabel">District</span><div id="districtCombo"></div></div>
           <div class="field"><span class="lbl" id="subdistrictLabel">Subdistrict</span><div id="subdistrictCombo"></div></div>
+          <div class="field"><span class="lbl" id="districtLabel">District</span><div id="districtCombo"></div></div>
+          <div class="field"><span class="lbl">Province</span><div id="provinceCombo"></div></div>
           <label>Postcode
             <select id="postcode" disabled><option value="">–</option></select>
           </label>
@@ -104,6 +106,11 @@
         <div class="card-head">
           <h2>Case note</h2>
           <div>
+            <select id="noteType" aria-label="Note type" class="notetype">
+              <option value="new">New case</option>
+              <option value="customer">Customer follow up</option>
+              <option value="agent">Agent follow up</option>
+            </select>
             <button id="regenNote" class="btn ghost small" type="button">Regenerate</button>
             <button id="copyNote" class="btn small" type="button">Copy</button>
           </div>
@@ -144,6 +151,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script>window.XLSX || document.write('<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"><\/script>')</script>
   <script src="data.js"></script>
+  <script src="guide-data.js"></script>
   <script src="address-data.js"></script>
   <script src="app.js"></script>
 </body>

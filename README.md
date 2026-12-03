@@ -15,6 +15,7 @@
 |---|---|
 | `index.html`, `style.css`, `app.js` | ตัวเว็บ |
 | `troubleshooting.xlsx` | ฐานข้อมูลอาการ + ขั้นตอน (ไม่มีข้อมูลลูกค้า) |
+| `guide-data.js`, `build_guide_data.py` | สำเนาของชีท Guide (เนื้อหาอีเมล ไทย/อังกฤษ) และสคริปต์สร้างจาก `troubleshooting.xlsx` |
 | `data.js` | สำเนาของ `troubleshooting.xlsx` ฝังในเว็บ ใช้เมื่ออ่าน Excel ไม่ได้ |
 | `thai_address.xlsx` | ฐานข้อมูลที่อยู่ไทยภาษาอังกฤษ (77 Province, 928 District, 7,436 Subdistrict + Postcode) |
 | `address-data.js` | สำเนาของ `thai_address.xlsx` ที่เว็บใช้จริง |
@@ -33,9 +34,9 @@
 
 ## ชีทคู่มือสำหรับส่งลูกค้า (Guide)
 
-`troubleshooting.xlsx` มี 2 ชีทเพิ่มเติม เป็นคู่มือภาษาไทยแบบ Step-by-step ของทั้ง 43 อาการ (เว็บยังไม่อ่านสองชีทนี้ เว็บอ่านเฉพาะชีท Steps)
+`troubleshooting.xlsx` มี 2 ชีทเพิ่มเติม เป็นคู่มือภาษาไทยแบบ Step-by-step ของทั้ง 43 อาการ หลังแก้ชีท Guide ให้รัน `python3 build_guide_data.py troubleshooting.xlsx guide-data.js` แล้วอัปโหลดทั้งสองไฟล์
 
-- **Guide**: 1 แถวต่อ 1 ขั้นตอน เลข Step No ตรงกับชีท Steps (มีแถว Intro / Closing และแถว Audience = Agent สำหรับเจ้าหน้าที่)
+- **Guide**: (เว็บอ่านชีทนี้เพื่อสร้างเนื้อหาในอีเมล) 1 แถวต่อ 1 ขั้นตอน, มีคอลัมน์ภาษาอังกฤษ (EN) เลข Step No ตรงกับชีท Steps (มีแถว Intro / Closing และแถว Audience = Agent สำหรับเจ้าหน้าที่)
 - **Guide_FullText**: ข้อความเต็มของแต่ละอาการ 1 ช่อง พร้อมคัดลอกส่งลูกค้า
 
 ## แก้ไข / เพิ่มอาการ
