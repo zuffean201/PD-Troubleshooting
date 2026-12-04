@@ -18,6 +18,7 @@
         Load Excel…
         <input id="fileInput" type="file" accept=".xlsx,.xls" hidden>
       </label>
+      <button id="linksBtn" class="btn ghost" type="button">🔗 Links</button>
       <button id="clearAll" class="btn danger" type="button">Clear case (new case)</button>
     </div>
   </header>
@@ -106,11 +107,7 @@
         <div class="card-head">
           <h2>Case note</h2>
           <div>
-            <select id="noteType" aria-label="Note type" class="notetype">
-              <option value="new">New case</option>
-              <option value="customer">Customer follow up</option>
-              <option value="agent">Agent follow up</option>
-            </select>
+            <select id="noteType" aria-label="Note type" class="notetype"></select>
             <button id="regenNote" class="btn ghost small" type="button">Regenerate</button>
             <button id="copyNote" class="btn small" type="button">Copy</button>
           </div>
@@ -137,6 +134,7 @@
           <button id="mailClose" class="btn ghost small" type="button" aria-label="Close">✕</button>
         </div>
       </div>
+      <label>Template <select id="mailTpl" aria-label="E-mail template"></select></label>
       <label>Subject <input id="mailSubject" autocomplete="off"></label>
       <textarea id="mailBody" rows="26" spellcheck="false" aria-label="Email body"></textarea>
       <p class="muted small-text">Built from the case data (Case No., Serial No., symptoms, steps done, Agent Name). Edit the text freely, especially the content part, then Copy. Regenerate rebuilds it.</p>
@@ -148,10 +146,23 @@
     </div>
   </div>
 
+  <div id="linksModal" class="modal" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-label="Links">
+      <div class="card-head">
+        <h2>Links</h2>
+        <button id="linksClose" class="btn ghost small" type="button" aria-label="Close">✕</button>
+      </div>
+      <input id="linksSearch" type="search" autocomplete="off" placeholder="Search links (title, category, note)…">
+      <div id="linksList" class="links-list"></div>
+      <p class="muted small-text">Edit the list in the sheet “Links” of troubleshooting.xlsx (Category | Title | URL | Note).</p>
+    </div>
+  </div>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script>window.XLSX || document.write('<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"><\/script>')</script>
   <script src="data.js"></script>
   <script src="guide-data.js"></script>
+  <script src="extra-data.js"></script>
   <script src="address-data.js"></script>
   <script src="app.js"></script>
 </body>

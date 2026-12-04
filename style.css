@@ -206,3 +206,11 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 12.5px; }
 label.check input { width: auto; }
 .card-head .notetype { width: auto; display: inline-block; padding: 4px 8px; font-size: 12.5px; margin-right: 6px; }
+
+/* links */
+.links-list { overflow: auto; max-height: 60vh; display: flex; flex-direction: column; gap: 4px; }
+.links-list h3 { margin: 10px 0 2px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.link-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; }
+.link-row a { font-weight: 600; text-decoration: none; flex: 0 1 auto; }
+.link-row a:hover { text-decoration: underline; }
+.link-row .muted { flex: 1 1 auto; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

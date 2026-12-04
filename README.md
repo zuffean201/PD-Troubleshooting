@@ -77,3 +77,24 @@ python3 txt_to_xlsx.py "PD .txt" troubleshooting.xlsx
 python3 build_data.py troubleshooting.xlsx data.js
 ```
 (ต้องใช้ Python 3 และ `pip install openpyxl`) ⚠️ คำสั่งแรกสร้างไฟล์ Excel ใหม่ทั้งไฟล์ จะทับการแก้ไขที่ทำใน Excel
+
+## แก้ไขเทมเพลต Case note / Email / Links ผ่าน Excel (ไม่ต้องแก้โค้ด)
+
+ทั้งหมดอยู่ใน `troubleshooting.xlsx` — แก้ไฟล์ แล้วอัปโหลดทับบน GitHub (หรือกด **Load Excel…** เพื่อทดลองในหน้าเว็บก่อน) แล้วกด Ctrl+F5
+
+| ชีท | ใช้ทำอะไร |
+|---|---|
+| **Note templates** | Case note หนึ่งแถว = หนึ่งประเภทใน dropdown (New case / Customer follow up / Agent follow up) **เพิ่มแถวใหม่ = เพิ่มประเภทใหม่** แถวแรกคือค่าเริ่มต้น. ชื่อที่ขึ้นต้นด้วย `(` เป็นค่าตั้ง ไม่ใช่ประเภท (เช่น `(Email phonetic suffix)`) |
+| **Email templates** | อีเมลหนึ่งแถว = หนึ่งแบบใน Draft email. คอลัมน์: Template, Language (TH/EN), Subject (ว่าง = ใช้ค่าเริ่มต้น), Body, และ Lead / Step title / Symptom title (ใช้เฉพาะแบบที่มี `{CONTENT}`). แถวชื่อ `Header` / `Footer` (แยกตามภาษา) คือส่วนหัว/ท้ายที่ใช้ร่วมกัน ถูกแทนที่ที่ `{HEADER}` / `{FOOTER}` ใน Body อื่น |
+| **Symptom names** | ชื่ออาการภาษาไทยที่ใช้ในอีเมล |
+| **Links** | ลิงก์ที่ใช้บ่อย (Category, Title, URL, Note) ปุ่ม 🔗 Links |
+| **Guide** | ขั้นตอนที่ส่งให้ลูกค้า (ใช้ที่ `{CONTENT}`) |
+
+Placeholders (พิมพ์ตัวพิมพ์ใหญ่ในวงเล็บปีกกา):
+- Case note: `{CHANNEL} {CASE_NO} {TIME} {DATE} {AGENT} {NAME} {PHONE} {ALT} {EMAIL} {ADDRESS} {SERIAL} {MTM} {MODEL} {WARRANTY} {PROBLEM} {TROUBLESHOOT} {K_NAME}`
+- Email: `{CASE_NO} {SERIAL} {PROBLEM} {AGENT} {PHONE} {NAME} {DATE} {HEADER} {FOOTER} {CONTENT}`; Step title: `{N} {HEADING}`; Symptom title: `{N} {SYMPTOM}`
+- `{DATE}` = วันที่วันนี้ (dd/mm/yyyy)
+
+ขึ้นบรรทัดใหม่ในช่อง Excel: Alt + Enter. ถ้าลบทุกแถวของชีทออก ระบบจะใช้ข้อความเริ่มต้นที่ฝังในโค้ด
+
+สำรองสำหรับเปิดหน้าเว็บจากไฟล์โดยตรง: `extra-data.js` (`python3 build_extra_data.py troubleshooting.xlsx extra-data.js`) — บน GitHub Pages ไม่จำเป็น เพราะเว็บอ่าน Excel โดยตรง

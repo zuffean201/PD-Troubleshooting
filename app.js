@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'v2026-12-03b';
+  const VERSION = 'v2026-12-04b';
 
   /* ---------- text polish: spelling and capital letters for everything shown / put in the case note ---------- */
 
@@ -154,65 +154,156 @@
     return lines;
   }
 
+  /* ---------- templates (editable in the sheets "Note templates" and "Email templates" of troubleshooting.xlsx) ---------- */
+  // Built-in copy. The Excel sheets replace it as a whole when they exist and are not empty.
+  const D = {
+    'Note - New case': [
+      '{CHANNEL} >> Case No: {CASE_NO}', '', 'Time/Date: {TIME}', 'Agent Name: {AGENT}', 'Contact ID:',
+      'Customer Name: {NAME}', 'Contact Number: {PHONE}', 'Alternative: {ALT}', 'Email: {EMAIL}',
+      'Complete Address: {ADDRESS}', '', 'Serial Number: {SERIAL}', 'MTM: {MTM}', 'Model: {MODEL}',
+      'Warranty Status (OOW/IW): {WARRANTY}', '', 'Problem Description: {PROBLEM}', '', 'Troubleshoot Notes:',
+      '{TROUBLESHOOT}', '',
+      'BIOS Updated? (Yes/No)', 'Windows Updated? (Yes/No)', 'Drivers Updated? (Yes/No)', 'Any Hardware Upgrade? (Yes/No)', '',
+      'Other Symptoms Checklist:',
+      '- Camera, Mic, Speaker and Keyboard Issue? (Yes/No)', '- Wireless/BT Issue? (Yes/No)',
+      '- Any Windows related Issue encountered in the past? (Yes/No)', '- Display/Physical Defect Issue? (Yes/No)', '',
+      'Customer reject Checklist? (Y/N): N', '',
+      'Onsite Checklist :',
+      '- Any Special Permissions Required for Field Engineer to enter Customer premises? (Yes/No):',
+      '- Bitlocker? (Yes,No):', '', 'FE Remarks: N/A', '', 'Resolution:',
+    ].join('\n'),
+    'Note - Email phonetic suffix': ' -- email phonetically confirmed',
+    'Note - Customer follow up': [
+      'Inbound >> Customer follow up case', 'Update by: {AGENT}', 'Time/Date: {TIME}', 'Case: {CASE_NO}', '',
+      'Customer Follow up description:', '- ', '', 'Caller Name: {NAME}', 'Contact Number: {PHONE}', '', 'Resolution:',
+    ].join('\n'),
+    'Note - Agent follow up': [
+      'Outbound >> Agent follow up case', 'Follow up by: {AGENT}', 'Time/Date: {TIME}', 'Case: {CASE_NO}', '',
+      'Follow up description:', '- Call {PHONE}{K_NAME} Pick-up the call', '', 'Resolution:',
+    ].join('\n'),
+  };
+  const DEFAULT_NOTES = [
+    { name: 'New case', text: D['Note - New case'] },
+    { name: 'Customer follow up', text: D['Note - Customer follow up'] },
+    { name: 'Agent follow up', text: D['Note - Agent follow up'] },
+  ];
+  const DEFAULT_SUFFIX = D['Note - Email phonetic suffix'];
+  const DEFAULT_EMAILS = [
+    { name: 'Header', lang: 'th', body: 'เรียน คุณลูกค้า\nขอขอบคุณที่เลือกใช้บริการ Lenovo Technical Support' },
+    { name: 'Footer', lang: 'th', body: [
+      'ขอขอบคุณและขอแสดงความนับถือ,', '{AGENT}', 'เลอโนโวพรีเมี่ยมแคร์ซัพพอร์ต',
+      '1800-012-251 (เบอร์โทรฟรี) 02-028-1508 (คิดค่าบริการตามระบบเครือข่าย)',
+      'บริการตลอด 24 ชั่วโมง ทุกวัน (รวมวันหยุดนักขัตฤกษ์)', 'อีเมล: premcareth@lenovo.com', '',
+      'เลอโนโวเทคนิคอลซัพพอร์ต สำหรับผลิตภัณฑ์เลอโนโวของลูกค้าทั่วไปและกลุ่มองค์กร:',
+      '1800-012-220 (เบอร์โทรฟรี) 0-2104-0792 (คิดค่าบริการตามระบบเครือข่าย)',
+      'บริการทุกวันจันทร์ - ศุกร์ 9:00น. - 18:00น. (ปิดวันหยุดราชการ)',
+      'อีเมล: aseanth@lenovo.com', 'เว็บไซต์: https://support.lenovo.com', '',
+      'หากเจ้าหน้าที่ฝ่ายสนับสนุนด้านเทคนิคไม่สามารถแก้ไขข้อกังวลของคุณได้คุณสามารถติดต่อผู้จัดการของเราโดยตรงทางอีเมล: CAP_manager@lenovo.com',
+    ].join('\n') },
+    { name: 'Header', lang: 'en', body: 'Dear Valued Customer,\nThank you for contacting Lenovo Technical Support.' },
+    { name: 'Footer', lang: 'en', body: [
+      'Thank you and best regards,', '{AGENT}', 'Lenovo Premium Care Support',
+      '1800-012-251 (toll-free) 02-028-1508 (charged according to your network provider)',
+      'Available 24 hours a day, every day (including public holidays)', 'Email: premcareth@lenovo.com', '',
+      'Lenovo Technical Support for Lenovo products, for consumers and organizations:',
+      '1800-012-220 (toll-free) 0-2104-0792 (charged according to your network provider)',
+      'Monday - Friday, 9:00 - 18:00 (closed on public holidays)',
+      'Email: aseanth@lenovo.com', 'Website: https://support.lenovo.com', '',
+      'If our technical support team is unable to resolve your concern, you may contact our manager directly by email: CAP_manager@lenovo.com',
+    ].join('\n') },
+    { name: 'Troubleshooting steps', lang: 'th', subject: 'Lenovo Technical Support - Case No. {CASE_NO}',
+      lead: 'ทางทีมงานขอความกรุณาท่านดำเนินการตรวจสอบและแก้ไขปัญหาเบื้องต้นตามขั้นตอนดังต่อไปนี้:',
+      step: 'ขั้นตอนที่ {N}: {HEADING}', sym: 'อาการที่ {N}: {SYMPTOM}',
+      body: [
+        '{HEADER}', '', 'เพื่อเป็นการติดตามและดำเนินการด้านการสนับสนุนทางเทคนิค กรุณาตรวจสอบรายละเอียดเคสดังต่อไปนี้:',
+        'Case No.: {CASE_NO}', 'Serial No.: {SERIAL}', 'Problem: {PROBLEM}', '', '{CONTENT}', '',
+        'หมายเหตุสำคัญก่อนการเปลี่ยนอุปกรณ์',
+        '- โปรดทราบว่าอีเมลใด ๆ ที่มีไฟล์แนบเกินกว่า 15 MB จะไม่สามารถส่งถึงเราได้ เนื่องจากข้อจำกัดของขนาดไฟล์แนบ',
+        '- หากเครื่องมีการเปิดใช้งาน BitLocker แนะนำให้ลูกค้าทำการ Suspend BitLocker ทุกครั้ง เนื่องจากการเปลี่ยน Mainboard หรือ Storage จะมีผลโดยตรงต่อ BitLocker, Microsoft Office (Account Sign-in), AutoPilot และระบบความปลอดภัยอื่น ๆ ของ Mainboard',
+        '- กรุณาเตรียม User ID และ Password ให้พร้อมสำหรับการ Activate / Log-in หลังการเปลี่ยนอุปกรณ์',
+        '- แนะนำให้ทำการสำรองข้อมูล (Backup) ทุกครั้งก่อนที่ช่างจะเข้าบริการ Onsite เพื่อป้องกันความเสียหายหรือข้อมูลสูญหาย',
+        '', '{FOOTER}',
+      ].join('\n') },
+    { name: 'Troubleshooting steps', lang: 'en', subject: 'Lenovo Technical Support - Case No. {CASE_NO}',
+      lead: 'Please carry out the following basic troubleshooting steps:',
+      step: 'Step {N}: {HEADING}', sym: 'Symptom {N}: {SYMPTOM}',
+      body: [
+        '{HEADER}', '', 'For follow-up and technical support, please review the case details below:',
+        'Case No.: {CASE_NO}', 'Serial No.: {SERIAL}', 'Problem: {PROBLEM}', '', '{CONTENT}', '',
+        'Important notes before any part replacement',
+        '- Please note that any email with attachments larger than 15 MB cannot be delivered to us because of the attachment size limit.',
+        '- If BitLocker is enabled on your device, we recommend suspending BitLocker every time, because replacing the Mainboard or Storage directly affects BitLocker, Microsoft Office (account sign-in), AutoPilot and other Mainboard-related security features.',
+        '- Please have your User ID and Password ready for activation / log-in after the replacement.',
+        '- Please back up your data before the engineer visits for onsite service, to prevent damage or data loss.',
+        '', '{FOOTER}',
+      ].join('\n') },
+  ];
+  const DEFAULT_SUBJECT = 'Lenovo Technical Support - Case No. {CASE_NO}';
+  let NOTES = DEFAULT_NOTES.slice();
+  let SUFFIX = DEFAULT_SUFFIX;
+  let EMAILS = DEFAULT_EMAILS.slice();
+
+  const cell = function (x) { return x == null ? '' : String(x).replace(/\r\n?/g, '\n'); };
+  const lower = function (r) {
+    const f = {};
+    Object.keys(r).forEach(function (k) { f[k.trim().toLowerCase()] = r[k]; });
+    return f;
+  };
+  // rows of the "Note templates" sheet [{Name, Text}]. Names starting with "(" are settings, not note types.
+  function setNoteTemplates(rows) {
+    const list = [];
+    let suffix = null;
+    (rows || []).forEach(function (r) {
+      const f = lower(r), name = cell(f.name).trim(), text = cell(f.text);
+      if (!name || text.trim() === '') return;
+      if (name.toLowerCase() === '(email phonetic suffix)') suffix = text;
+      else if (name.charAt(0) !== '(') list.push({ name: name, text: text });
+    });
+    NOTES = list.length ? list : DEFAULT_NOTES.slice();
+    SUFFIX = suffix == null ? DEFAULT_SUFFIX : suffix;
+    return NOTES.length;
+  }
+  // rows of the "Email templates" sheet [{Template, Language, Subject, Body, Lead, Step title, Symptom title}]
+  function setEmailTemplates(rows) {
+    const list = [];
+    (rows || []).forEach(function (r) {
+      const f = lower(r), name = cell(f.template).trim(), body = cell(f.body);
+      let lang = cell(f.language).trim().toLowerCase();
+      lang = /^(th|thai|ไทย)/.test(lang) ? 'th' : /^(en|eng)/.test(lang) ? 'en' : '';
+      if (!name || !lang || body.trim() === '') return;
+      list.push({ name: name, lang: lang, body: body, subject: cell(f.subject).trim(), lead: cell(f.lead),
+        step: cell(f['step title']), sym: cell(f['symptom title']) });
+    });
+    EMAILS = list.length ? list : DEFAULT_EMAILS.slice();
+    return EMAILS.length;
+  }
+  // names of the e-mail templates written in `lang` (not Header / Footer)
+  function emailNames(lang) {
+    const out = [];
+    EMAILS.forEach(function (e) {
+      if (e.lang === lang && !/^(header|footer)$/i.test(e.name) && out.indexOf(e.name) < 0) out.push(e.name);
+    });
+    return out;
+  }
+  function noteNames() { return NOTES.map(function (n) { return n.name; }); }
+  function today() {
+    const d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; };
+    return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear();
+  }
+  // {NAME} -> value. Unknown {words} stay as typed.
+  function fill(tpl, vars) {
+    return String(tpl).replace(/\{([A-Z_]+)\}/g, function (all, k) {
+      return Object.prototype.hasOwnProperty.call(vars, k) ? vars[k] : all;
+    });
+  }
+
   // s.symptoms = [{symptom: <model symptom> | null, results: {stepIndex: {result, text}}}]
   function buildNote(s) {
     const v = function (x) { return (x || '').trim(); };
     const c = s.customer, m = s.machine;
     const k = s.case || {};
-    if (s.noteType === 'customer') {          // Customer follow up
-      return [
-        'Inbound >> Customer follow up case',
-        'Update by: ' + v(k.agent),
-        'Time/Date: ' + v(k.time),
-        'Case: ' + v(k.no),
-        ' ',
-        'Customer Follow up description:',
-        '- ',
-        ' ',
-        'Caller Name: ' + v(c.name),
-        'Contact Number: ' + v(c.phone),
-        ' ',
-        'Resolution:',
-      ].join('\n');
-    }
-    if (s.noteType === 'agent') {             // Agent follow up
-      const who = v(c.name) ? ' > K. ' + v(c.name) : '';
-      return [
-        'Outbound >> Agent follow up case',
-        'Follow up by: ' + v(k.agent),
-        'Time/Date: ' + v(k.time),
-        'Case: ' + v(k.no),
-        ' ',
-        'Follow up description:',
-        '- Call ' + v(c.phone) + who + ' Pick-up the call',
-        ' ',
-        'Resolution:',
-      ].join('\n');
-    }
-    const L = [
-      (v(k.channel) || 'Inbound/Outbound') + ' >> Case No: ' + v(k.no),
-      '',
-      'Time/Date: ' + v(k.time),
-      'Agent Name: ' + v(k.agent),
-      'Contact ID:',
-      'Customer Name: ' + v(c.name),
-      'Contact Number: ' + v(c.phone),
-      'Alternative: ' + (v(c.alt) || 'N'),
-      'Email: ' + v(c.email) + (v(c.email) && c.phonetic ? ' -- email phonetically confirmed' : ''),
-      'Complete Address: ' + addressText(c, s.addr),
-      ' ',
-      'Serial Number: ' + v(m.serial).toUpperCase(),
-      'MTM: ' + v(m.mtm).toUpperCase(),
-      'Model: ' + v(m.model),
-      'Warranty Status (OOW/IW): ' + v(m.warranty),
-      ' ',
-      'Problem Description: ' + v(s.problem),
-      ' ',
-      'Troubleshoot Notes:',
-    ];
-    // Symptom 1: name, its steps, Symptom 2: name, its steps ...
-    let n = 0;
     const body = [];
+    let n = 0;
     (s.symptoms || []).forEach(function (sl) {
       if (!sl.symptom) return;
       n++;
@@ -221,30 +312,18 @@
       if (lines.length) lines.forEach(function (x) { body.push(x); });
       else body.push('-');
     });
-    const tail = [
-      '',
-      'BIOS Updated? (Yes/No)',
-      'Windows Updated? (Yes/No)',
-      'Drivers Updated? (Yes/No)',
-      'Any Hardware Upgrade? (Yes/No)',
-      ' ',
-      'Other Symptoms Checklist:',
-      '- Camera, Mic, Speaker and Keyboard Issue? (Yes/No)',
-      '- Wireless/BT Issue? (Yes/No)',
-      '- Any Windows related Issue encountered in the past? (Yes/No)',
-      '- Display/Physical Defect Issue? (Yes/No)',
-      ' ',
-      'Customer reject Checklist? (Y/N): N',
-      ' ',
-      'Onsite Checklist :',
-      '- Any Special Permissions Required for Field Engineer to enter Customer premises? (Yes/No):',
-      '- Bitlocker? (Yes,No):',
-      ' ',
-      'FE Remarks: N/A',
-      ' ',
-      'Resolution:',
-    ];
-    return L.concat(body.length ? body : ['-'], tail).join('\n');
+    const vars = {
+      CHANNEL: v(k.channel) || 'Inbound/Outbound', CASE_NO: v(k.no), TIME: v(k.time), AGENT: v(k.agent),
+      NAME: v(c.name), PHONE: v(c.phone), ALT: v(c.alt) || 'N',
+      EMAIL: v(c.email) + (v(c.email) && c.phonetic ? SUFFIX : ''),
+      ADDRESS: addressText(c, s.addr),
+      SERIAL: v(m.serial).toUpperCase(), MTM: v(m.mtm).toUpperCase(), MODEL: v(m.model), WARRANTY: v(m.warranty),
+      PROBLEM: v(s.problem), K_NAME: v(c.name) ? ' > K. ' + v(c.name) : '',
+      TROUBLESHOOT: body.length ? body.join('\n') : '-',
+    };
+    vars.DATE = today();
+    const tp = NOTES.filter(function (n) { return n.name === s.noteType; })[0] || NOTES[0];
+    return fill(tp.text, vars);
   }
 
 
@@ -348,57 +427,18 @@
  "Fan no spin": "พัดลมไม่หมุน"
 };
 
-  const EMAIL = {
-    th: {
-      subject: function (no) { return 'Lenovo Technical Support - Case No. ' + no; },
-      top: ['เรียน ลูกค้าที่เคารพ', 'ขอขอบพระคุณที่ท่านได้ติดต่อมายัง Lenovo Technical Support', ' ',
-        'เพื่อเป็นการติดตามและดำเนินการด้านการสนับสนุนทางเทคนิค กรุณาตรวจสอบรายละเอียดเคสดังต่อไปนี้:'],
-      lead: 'ทางทีมงานขอความกรุณาท่านดำเนินการตรวจสอบและแก้ไขปัญหาเบื้องต้นตามขั้นตอนดังต่อไปนี้:',
-      step: 'ขั้นตอนที่ ', sym: 'อาการที่ ',
-      bottom: [
-        'หมายเหตุสำคัญก่อนการเปลี่ยนอุปกรณ์',
-        '- โปรดทราบว่าอีเมลใด ๆ ที่มีไฟล์แนบเกินกว่า 15 MB จะไม่สามารถส่งถึงเราได้ เนื่องจากข้อจำกัดของขนาดไฟล์แนบ',
-        '- หากเครื่องมีการเปิดใช้งาน BitLocker แนะนำให้ลูกค้าทำการ Suspend BitLocker ทุกครั้ง เนื่องจากการเปลี่ยน Mainboard หรือ Storage จะมีผลโดยตรงต่อ BitLocker, Microsoft Office (Account Sign-in), AutoPilot และระบบความปลอดภัยอื่น ๆ ของ Mainboard',
-        '- กรุณาเตรียม User ID และ Password ให้พร้อมสำหรับการ Activate / Log-in หลังการเปลี่ยนอุปกรณ์',
-        '- แนะนำให้ทำการสำรองข้อมูล (Backup) ทุกครั้งก่อนที่ช่างจะเข้าบริการ Onsite เพื่อป้องกันความเสียหายหรือข้อมูลสูญหาย',
-        ' ', 'ขอขอบคุณและขอแสดงความนับถือ,', '{AGENT}',
-        'เลอโนโวพรีเมี่ยมแคร์ซัพพอร์ต',
-        '1800-012-251 (เบอร์โทรฟรี) 02-028-1508 (คิดค่าบริการตามระบบเครือข่าย)',
-        'บริการตลอด 24 ชั่วโมง ทุกวัน (รวมวันหยุดนักขัตฤกษ์)',
-        'อีเมล: premcareth@lenovo.com', ' ',
-        'เลอโนโวเทคนิคอลซัพพอร์ต สำหรับผลิตภัณฑ์เลอโนโวของลูกค้าทั่วไปและกลุ่มองค์กร:',
-        '1800-012-220 (เบอร์โทรฟรี) 0-2104-0792 (คิดค่าบริการตามระบบเครือข่าย)',
-        'บริการทุกวันจันทร์ - ศุกร์ 9:00น. - 18:00น. (ปิดวันหยุดราชการ)',
-        'อีเมล: aseanth@lenovo.com', 'เว็บไซต์: https://support.lenovo.com', ' ',
-        'หากเจ้าหน้าที่ฝ่ายสนับสนุนด้านเทคนิคไม่สามารถแก้ไขข้อกังวลของคุณได้คุณสามารถติดต่อผู้จัดการของเราโดยตรงทางอีเมล: CAP_manager@lenovo.com',
-      ],
-    },
-    en: {
-      subject: function (no) { return 'Lenovo Technical Support - Case No. ' + no; },
-      top: ['Dear Valued Customer,', 'Thank you for contacting Lenovo Technical Support.', ' ',
-        'For follow-up and technical support, please review the case details below:'],
-      lead: 'Please carry out the following basic troubleshooting steps:',
-      step: 'Step ', sym: 'Symptom ',
-      bottom: [
-        'Important notes before any part replacement',
-        '- Please note that any email with attachments larger than 15 MB cannot be delivered to us because of the attachment size limit.',
-        '- If BitLocker is enabled on your device, we recommend suspending BitLocker every time, because replacing the Mainboard or Storage directly affects BitLocker, Microsoft Office (account sign-in), AutoPilot and other Mainboard-related security features.',
-        '- Please have your User ID and Password ready for activation / log-in after the replacement.',
-        '- Please back up your data before the engineer visits for onsite service, to prevent damage or data loss.',
-        ' ', 'Thank you and best regards,', '{AGENT}',
-        'Lenovo Premium Care Support',
-        '1800-012-251 (toll-free) 02-028-1508 (charged according to your network provider)',
-        'Available 24 hours a day, every day (including public holidays)',
-        'Email: premcareth@lenovo.com', ' ',
-        'Lenovo Technical Support for Lenovo products, for consumers and organizations:',
-        '1800-012-220 (toll-free) 0-2104-0792 (charged according to your network provider)',
-        'Monday - Friday, 9:00 - 18:00 (closed on public holidays)',
-        'Email: aseanth@lenovo.com', 'Website: https://support.lenovo.com', ' ',
-        'If our technical support team is unable to resolve your concern, you may contact our manager directly by email: CAP_manager@lenovo.com',
-      ],
-    },
-  };
-
+  const TH_BASE = Object.assign({}, TH_SYMPTOM);
+  // rows of the "Symptom names" sheet [{Symptom, Thai name}] -> Thai symptom names used in the e-mail
+  function setNames(rows) {
+    Object.keys(TH_SYMPTOM).forEach(function (k) { delete TH_SYMPTOM[k]; });
+    Object.assign(TH_SYMPTOM, TH_BASE);
+    (rows || []).forEach(function (r) {
+      const f = {};
+      Object.keys(r).forEach(function (k) { f[k.trim().toLowerCase()] = r[k]; });
+      const a = String(f.symptom == null ? '' : f.symptom).trim(), th = String(f['thai name'] == null ? '' : f['thai name']).trim();
+      if (a && th) TH_SYMPTOM[a] = th;
+    });
+  }
   // Guide sheet rows -> {symptom: {intro, closing, steps:[{aud, head:{th,en}, text:{th,en}}]}}
   function buildGuide(rows) {
     const g = {};
@@ -420,19 +460,30 @@
 
   // s = same shape as buildNote (customer, machine, case, symptoms, guide). The content is the step-by-step guide
   // of the chosen symptoms (what the customer should do), not the results the agent clicked.
-  function emailContent(s, lang) {
-    const T = EMAIL[lang];
+  function emailTemplate(lang, name) {
+    return EMAILS.filter(function (e) { return e.lang === lang && e.name === name; })[0]
+      || EMAILS.filter(function (e) { return e.lang === lang && !/^(header|footer)$/i.test(e.name); })[0]
+      || { name: '', lang: lang, body: '{CONTENT}' };
+  }
+  function emailPart(lang, name) {
+    const e = EMAILS.filter(function (x) { return x.lang === lang && x.name.toLowerCase() === name; })[0];
+    return e ? e.body : '';
+  }
+  // s = same shape as buildNote (customer, machine, case, symptoms, guide). The content is the step-by-step guide
+  // of the chosen symptoms (what the customer should do), not the results the agent clicked.
+  function emailContent(s, lang, T) {
+    T = T || emailTemplate(lang);
     const items = (s.symptoms || []).filter(function (sl) { return sl.symptom && s.guide && s.guide[sl.symptom.name]; });
     if (!items.length) return '';
-    const L = [T.lead, ''];
+    const L = [T.lead || '', ''];
     items.forEach(function (sl, i) {
       const g = s.guide[sl.symptom.name];
-      if (items.length > 1) L.push(T.sym + (i + 1) + ': ' + (lang === 'th' ? (TH_SYMPTOM[sl.symptom.name] || sl.symptom.title) : sl.symptom.title), '');
+      if (items.length > 1) L.push(fill(T.sym || 'Symptom {N}: {SYMPTOM}', { N: String(i + 1), SYMPTOM: lang === 'th' ? (TH_SYMPTOM[sl.symptom.name] || sl.symptom.title) : sl.symptom.title }), '');
       let k = 0;
       g.steps.forEach(function (st) {
         if (st.aud !== 'Customer') return;
         k++;
-        L.push(T.step + k + ': ' + (st.head[lang] || st.head.th), st.text[lang] || st.text.th, '');
+        L.push(fill(T.step || 'Step {N}: {HEADING}', { N: String(k), HEADING: st.head[lang] || st.head.th }), st.text[lang] || st.text.th, '');
       });
     });
     const cl = s.guide[items[0].symptom.name].closing;
@@ -445,26 +496,44 @@
       return lang === 'th' ? (TH_SYMPTOM[sl.symptom.name] || sl.symptom.title) : sl.symptom.title;
     }).join(', ');
   }
-  function buildEmail(s, lang, content) {
-    const T = EMAIL[lang] || EMAIL.th;
+  function buildEmail(s, lang, content, name) {
     const v = function (x) { return (x || '').trim(); };
-    const k = s.case || {};
-    const body = [].concat(T.top, [
-      'Case No.: ' + v(k.no),
-      'Serial No.: ' + v((s.machine || {}).serial).toUpperCase(),
-      'Problem: ' + emailProblem(s, lang), '',
-      content === undefined ? emailContent(s, lang) : content, '',
-    ], T.bottom.map(function (l) { return l.replace('{AGENT}', v(k.agent)); }));
-    return { subject: T.subject(v(k.no)), body: body.join('\n') };
+    const k = s.case || {}, T = emailTemplate(lang, name);
+    const vars = {
+      CASE_NO: v(k.no), SERIAL: v((s.machine || {}).serial).toUpperCase(), PROBLEM: emailProblem(s, lang), AGENT: v(k.agent),
+      PHONE: v((s.customer || {}).phone), NAME: v((s.customer || {}).name), DATE: today(),
+    };
+    const vars2 = Object.assign({}, vars, {
+      HEADER: fill(emailPart(lang, 'header'), vars), FOOTER: fill(emailPart(lang, 'footer'), vars),
+    });
+    let body = fill(T.body, vars2);
+    // {CONTENT} last, so text inside the steps is never treated as a placeholder
+    if (body.indexOf('{CONTENT}') >= 0) body = body.split('{CONTENT}').join(content === undefined ? emailContent(s, lang, T) : content);
+    return { subject: fill(T.subject || DEFAULT_SUBJECT, vars), body: body };
   }
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
       buildModel: buildModel, buildNote: buildNote, resultLabel: resultLabel, stepLines: stepLines,
-      addressText: addressText, polish: polish, buildGuide: buildGuide, mergeNote: mergeNote, buildEmail: buildEmail, CHOICES: CHOICES,
+      addressText: addressText, polish: polish, buildGuide: buildGuide, linkRows: linkRows, DEFAULT_NOTES: DEFAULT_NOTES, DEFAULT_EMAILS: DEFAULT_EMAILS, DEFAULT_SUFFIX: DEFAULT_SUFFIX, setNoteTemplates: setNoteTemplates, setEmailTemplates: setEmailTemplates, setNames: setNames, noteNames: noteNames, emailNames: emailNames, mergeNote: mergeNote, buildEmail: buildEmail, CHOICES: CHOICES,
     };
   }
   if (typeof document === 'undefined') return;
+
+  // rows of the "Links" sheet [{Category, Title, URL, Note}] -> clean list
+  function linkRows(rows) {
+    const out = [];
+    (rows || []).forEach(function (r) {
+      const f = {};
+      Object.keys(r).forEach(function (k) { f[k.trim().toLowerCase()] = r[k] == null ? '' : String(r[k]).trim(); });
+      if (!f.url) return;
+      let url = f.url;
+      if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = 'https://' + url;
+      if (!/^(https?|mailto|file):/i.test(url)) return;
+      out.push({ cat: f.category || 'Other', title: f.title || f.url, url: url, note: f.note || '' });
+    });
+    return out;
+  }
 
   /* ---------- browser UI ---------- */
 
@@ -738,6 +807,13 @@
 
   function init() {
     let model = [];
+    let links = [];
+    let linksRender = function () {};
+    // built-in copy of the Templates / Symptom names / Links sheets (extra-data.js)
+    if (root.PD_EXTRA) {
+      setNoteTemplates(root.PD_EXTRA.notes); setEmailTemplates(root.PD_EXTRA.emails);
+      setNames(root.PD_EXTRA.names); links = linkRows(root.PD_EXTRA.links);
+    }
     let guide = Array.isArray(root.PD_GUIDE) ? buildGuide(root.PD_GUIDE) : {};   // e-mail content (Guide sheet)
     let lastNote = '';          // the note as last generated; hand edits are merged with each new version
     let problemDirty = false;   // the problem description was typed by hand: stop filling it from the symptoms
@@ -747,7 +823,7 @@
       return {
         case: { channel: '', no: '', agent: '', time: '' },
         customer: { name: '', phone: '', alt: '', email: '', address: '', phonetic: true },
-        noteType: 'new',
+        noteType: '',
         machine: { serial: '', mtm: '', model: '', warranty: '' },
         addr: { province: '', district: '', sub: '', zip: '' },
         problem: '',
@@ -780,6 +856,13 @@
       lastNote = gen;
     }
     $('regenNote').addEventListener('click', function () { $('note').value = ''; lastNote = ''; updateNote(); });
+    function fillNoteTypes() {
+      const sel = $('noteType'), keep = state.noteType;
+      sel.textContent = '';
+      noteNames().forEach(function (n) { sel.appendChild(el('option', { value: n, text: n })); });
+      if (noteNames().indexOf(keep) >= 0) sel.value = keep; else { sel.selectedIndex = 0; state.noteType = sel.value; }
+    }
+    fillNoteTypes();
     $('noteType').addEventListener('change', function () {
       const edited = $('note').value !== lastNote;
       if (edited && !confirm('Changing the note type rebuilds the note and removes your edits. Continue?')) {
@@ -905,18 +988,28 @@
 
 
     /* --- e-mail draft: pop-up, Thai / English, editable, with Copy --- */
-    const mail = { lang: 'th', draft: { th: null, en: null } };   // draft = {subject, body}; null = not generated yet
+    const mail = { lang: 'th', name: '', pick: {}, draft: {} };   // draft['lang|template'] = {subject, body}; missing = not generated yet
+    const mailKey = function () { return mail.lang + '|' + mail.name; };
+    function mailTpls() {          // fill the template list for the chosen language
+      const names = emailNames(mail.lang), sel = $('mailTpl');
+      if (names.indexOf(mail.name) < 0) mail.name = names[0] || '';
+      sel.textContent = '';
+      names.forEach(function (n) { sel.appendChild(el('option', { value: n, text: n })); });
+      sel.value = mail.name;
+    }
     function mailFill(force) {
       const l = mail.lang;
-      if (force || !mail.draft[l]) mail.draft[l] = buildEmail(noteState(), l);
-      $('mailSubject').value = mail.draft[l].subject;
-      $('mailBody').value = mail.draft[l].body;
+      mailTpls();
+      const key = mailKey();
+      if (force || !mail.draft[key]) mail.draft[key] = buildEmail(noteState(), l, undefined, mail.name);
+      $('mailSubject').value = mail.draft[key].subject;
+      $('mailBody').value = mail.draft[key].body;
       ['th', 'en'].forEach(function (x) {
         $('mail_' + x).classList.toggle('sel', x === l);
         $('mail_' + x).setAttribute('aria-pressed', x === l ? 'true' : 'false');
       });
     }
-    function mailSave() { mail.draft[mail.lang] = { subject: $('mailSubject').value, body: $('mailBody').value }; }
+    function mailSave() { mail.draft[mailKey()] = { subject: $('mailSubject').value, body: $('mailBody').value }; }
     function mailOpen() { $('emailModal').hidden = false; mailFill(false); $('mailBody').focus(); }
     function mailClose() { $('emailModal').hidden = true; mailSave(); }
     $('emailBtn').addEventListener('click', mailOpen);
@@ -924,7 +1017,11 @@
     $('emailModal').addEventListener('mousedown', function (e) { if (e.target === $('emailModal')) mailClose(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('emailModal').hidden) mailClose(); });
     ['th', 'en'].forEach(function (l) {
-      $('mail_' + l).addEventListener('click', function () { mailSave(); mail.lang = l; mailFill(false); });
+      $('mail_' + l).addEventListener('click', function () { mailSave(); mail.pick[mail.lang] = mail.name; mail.lang = l; mail.name = mail.pick[l] || mail.name; mailFill(false); });
+    });
+    $('mailTpl').addEventListener('change', function () {
+      const next = $('mailTpl').value;
+      mailSave(); mail.name = next; mailFill(false);
     });
     $('mailRegen').addEventListener('click', function () {
       if (confirm('Rebuild this e-mail from the current case data? Your edits to it will be lost.')) mailFill(true);
@@ -1248,6 +1345,31 @@
       updateNote();
     });
 
+    /* --- links --- */
+    linksRender = function () {
+      const q = $('linksSearch').value.trim().toLowerCase();
+      const box = $('linksList');
+      box.textContent = '';
+      let last = null, shown = 0;
+      links.forEach(function (l) {
+        if (q && (l.cat + ' ' + l.title + ' ' + l.note + ' ' + l.url).toLowerCase().indexOf(q) < 0) return;
+        if (l.cat !== last) { box.appendChild(el('h3', { text: l.cat })); last = l.cat; }
+        const a = el('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer', text: l.title });
+        const cp = el('button', { type: 'button', class: 'btn ghost small', text: 'Copy' });
+        cp.addEventListener('click', function () { copyText(l.url).then(function () { flash(cp, 'Copied'); }, function () { flash(cp, 'Failed'); }); });
+        box.appendChild(el('div', { class: 'link-row' }, [a, el('span', { class: 'muted', text: l.note }), cp]));
+        shown++;
+      });
+      if (!shown) box.appendChild(el('p', { class: 'muted', text: links.length ? 'No match.' : 'No links yet. Add them in the sheet “Links” of troubleshooting.xlsx.' }));
+    };
+    function linksOpen() { $('linksModal').hidden = false; linksRender(); $('linksSearch').focus(); }
+    function linksClose() { $('linksModal').hidden = true; }
+    $('linksBtn').addEventListener('click', linksOpen);
+    $('linksClose').addEventListener('click', linksClose);
+    $('linksSearch').addEventListener('input', linksRender);
+    $('linksModal').addEventListener('mousedown', function (e) { if (e.target === $('linksModal')) linksClose(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('linksModal').hidden) linksClose(); });
+
     /* --- database --- */
     function applyModel(m, label) {
       if (!m.length) {
@@ -1269,6 +1391,16 @@
       }
       const wb = XLSX.read(buf, { type: 'array' });
       const ws = wb.Sheets.Steps || wb.Sheets[wb.SheetNames[0]];
+      // Templates / Symptom names / Links sheets (optional; built-in copy is used when a sheet is missing)
+      const X = root.PD_EXTRA || {};
+      const sheet = function (n) { return wb.Sheets[n] ? XLSX.utils.sheet_to_json(wb.Sheets[n], { defval: '' }) : null; };
+      setNoteTemplates(sheet('Note templates') || X.notes);
+      setEmailTemplates(sheet('Email templates') || X.emails);
+      fillNoteTypes();
+      mail.draft = {};
+      setNames(wb.Sheets['Symptom names'] ? XLSX.utils.sheet_to_json(wb.Sheets['Symptom names'], { defval: '' }) : (root.PD_EXTRA || {}).names);
+      links = linkRows(wb.Sheets.Links ? XLSX.utils.sheet_to_json(wb.Sheets.Links, { defval: '' }) : (root.PD_EXTRA || {}).links);
+      linksRender();
       if (wb.Sheets.Guide) guide = buildGuide(XLSX.utils.sheet_to_json(wb.Sheets.Guide, { defval: '' }));
       applyModel(buildModel(XLSX.utils.sheet_to_json(ws, { defval: '' })), label);
     }
@@ -1317,7 +1449,7 @@
       Object.keys(BIND).forEach(function (id) { if (id !== 'agent' && $(id)) $(id).value = ''; });   // Agent Name stays
       $('problem').value = '';
       $('stampTime').value = '';
-      $('noteType').value = 'new';
+      state.noteType = ''; fillNoteTypes();
       $('emailPhonetic').checked = true;
       const fresh = freshState();
       fresh.case.agent = state.case.agent;
@@ -1325,7 +1457,7 @@
       resetAddress();
       $('note').value = '';
       lastNote = '';
-      mail.draft = { th: null, en: null };
+      mail.draft = {};
       problemDirty = false;
       symBox.refresh();
       renderSteps();
