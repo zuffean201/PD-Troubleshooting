@@ -175,11 +175,11 @@
     'Note - Email phonetic suffix': ' -- email phonetically confirmed',
     'Note - Customer follow up': [
       'Inbound >> Customer follow up case', 'Update by: {AGENT}', 'Time/Date: {TIME}', 'Case: {CASE_NO}', '',
-      'Customer Follow up description:', '- ', '', 'Caller Name: {NAME}', 'Contact Number: {PHONE}', '', 'Resolution:',
+      'Customer Follow up description:', '- ','{TROUBLESHOOT}', '', '', 'Caller Name: {NAME}', 'Contact Number: {PHONE}', '', 'Resolution:',
     ].join('\n'),
     'Note - Agent follow up': [
       'Outbound >> Agent follow up case', 'Follow up by: {AGENT}', 'Time/Date: {TIME}', 'Case: {CASE_NO}', '',
-      'Follow up description:', '- Call {PHONE}{K_NAME} Pick-up the call', '', 'Resolution:',
+      'Follow up description:', '- Call {PHONE}{K_NAME} Pick-up the call', '','{TROUBLESHOOT}', '','', 'Resolution:',
     ].join('\n'),
   };
   const DEFAULT_NOTES = [
