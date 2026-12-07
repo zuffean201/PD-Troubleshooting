@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'v2026-12-07e';
+  const VERSION = 'v2026-12-07f';
 
   /* ---------- text polish: spelling and capital letters for everything shown / put in the case note ---------- */
 
@@ -1068,7 +1068,17 @@
       const l = mail.lang;
       mailTpls();
       const key = mailKey();
-      if (force || !mail.draft[key]) mail.draft[key] = buildEmail(noteState(), l, undefined, mail.name);
+      // The draft follows the case: whatever the agent did not edit is rebuilt from the current symptoms and
+      // fields, the agent's own edits are kept (same 3-way merge as the Case note). `base` = last generated text.
+      const gen = buildEmail(noteState(), l, undefined, mail.name), d = mail.draft[key];
+      if (force || !d) mail.draft[key] = { subject: gen.subject, body: gen.body, base: gen };
+      else {
+        const b = d.base || gen;
+        mail.draft[key] = {
+          subject: d.subject === b.subject ? gen.subject : d.subject,
+          body: mergeNote(b.body, d.body, gen.body), base: gen,
+        };
+      }
       $('mailSubject').value = mail.draft[key].subject;
       $('mailBody').value = mail.draft[key].body;
       ['th', 'en'].forEach(function (x) {
@@ -1076,7 +1086,10 @@
         $('mail_' + x).setAttribute('aria-pressed', x === l ? 'true' : 'false');
       });
     }
-    function mailSave() { mail.draft[mailKey()] = { subject: $('mailSubject').value, body: $('mailBody').value }; }
+    function mailSave() {
+      const k = mailKey(), d = mail.draft[k];
+      mail.draft[k] = { subject: $('mailSubject').value, body: $('mailBody').value, base: d ? d.base : null };
+    }
     function mailOpen() { $('emailModal').hidden = false; mailFill(false); $('mailBody').focus(); }
     function mailClose() { $('emailModal').hidden = true; mailSave(); }
     $('emailBtn').addEventListener('click', mailOpen);
