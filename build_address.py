@@ -19,12 +19,12 @@ for row in ws.iter_rows(values_only=True):
     r = dict(zip(hdr, ["" if v is None else str(v).strip() for v in row]))
     if not r.get("Province") or not r.get("Subdistrict"):
         continue
-    p = provs.setdefault(r["Province"], {"n": r["Province"], "d": {}})
+    p = provs.setdefault(r["Province"], {"n": r["Province"], "t": r.get("Province (TH)", ""), "d": {}})
     # District Code keeps two districts with the same English name apart (falls back to the name)
-    d = p["d"].setdefault(r.get("District Code") or r["District"], {"n": r["District"], "s": []})
-    d["s"].append([r["Subdistrict"], r["Postcode"]])
+    d = p["d"].setdefault(r.get("District Code") or r["District"], {"n": r["District"], "t": r.get("District (TH)", ""), "s": []})
+    d["s"].append([r["Subdistrict"], r["Postcode"], r.get("Subdistrict (TH)", "")])
     count += 1
-out = [{"n": p["n"], "d": list(p["d"].values())} for p in provs.values()]
+out = [{"n": p["n"], "t": p["t"], "d": list(p["d"].values())} for p in provs.values()]
 with open(sys.argv[2], "w", encoding="utf-8") as f:
     f.write("/* Generated from thai_address.xlsx by build_address.py - do not edit by hand */\n")
     f.write("window.TH_ADDRESS = " + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n")

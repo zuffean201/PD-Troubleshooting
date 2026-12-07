@@ -50,7 +50,7 @@ h2 { margin: 0 0 12px; font-size: 16px; }
   max-width: 1500px; margin: 0 auto; padding: 18px 20px 6px;
 }
 .top p { margin: 4px 0 0; }
-.top-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.top-actions { display: flex; width: 100%; gap: 10px; align-items: center; flex-wrap: wrap; }
 
 .grid {
   max-width: 1500px; margin: 0 auto; padding: 12px 20px 40px;
@@ -214,3 +214,12 @@ label.check input { width: auto; }
 .link-row a { font-weight: 600; text-decoration: none; flex: 0 1 auto; }
 .link-row a:hover { text-decoration: underline; }
 .link-row .muted { flex: 1 1 auto; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.top-right { margin-left: auto; display: flex; gap: 10px; }
+.notice { border: 1px solid var(--line); border-radius: 8px; }
+.notice summary { cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; font-weight: 600; list-style: none; }
+.notice summary::-webkit-details-marker { display: none; }
+.notice summary::before { content: "▸"; margin-right: 6px; color: var(--muted); }
+.notice[open] summary::before { content: "▾"; }
+.notice summary span { flex: 1; }
+.notice-body { white-space: pre-wrap; padding: 4px 12px 12px 26px; font-size: 14px; }

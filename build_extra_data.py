@@ -22,7 +22,7 @@ def rows(name):
     return [dict(zip(hdr, ["" if v is None else v for v in r])) for r in ws.iter_rows(min_row=2, values_only=True)]
 
 
-data = {"notes": rows("Note templates"), "emails": rows("Email templates"), "names": rows("Symptom names"), "links": rows("Links")}
+data = {"notes": rows("Note templates"), "emails": rows("Email templates"), "names": rows("Symptom names"), "notices": rows("Notices"), "links": rows("Links")}
 with open(sys.argv[2], "w", encoding="utf-8") as f:
     f.write("/* Generated from troubleshooting.xlsx by build_extra_data.py - do not edit by hand */\n")
     f.write("window.PD_EXTRA = " + json.dumps(data, ensure_ascii=False) + ";\n")

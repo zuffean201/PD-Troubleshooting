@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'v2026-12-04b';
+  const VERSION = 'v2026-12-07c';
 
   /* ---------- text polish: spelling and capital letters for everything shown / put in the case note ---------- */
 
@@ -179,7 +179,7 @@
     ].join('\n'),
     'Note - Agent follow up': [
       'Outbound >> Agent follow up case', 'Follow up by: {AGENT}', 'Time/Date: {TIME}', 'Case: {CASE_NO}', '',
-      'Follow up description:', '- Call {PHONE}{K_NAME} Pick-up the call', '','', 'Resolution:',
+      'Follow up description:', '- Call {PHONE}{K_NAME} Pick-up the call', '', 'Resolution:',
     ].join('\n'),
   };
   const DEFAULT_NOTES = [
@@ -515,7 +515,7 @@
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
       buildModel: buildModel, buildNote: buildNote, resultLabel: resultLabel, stepLines: stepLines,
-      addressText: addressText, polish: polish, buildGuide: buildGuide, linkRows: linkRows, DEFAULT_NOTES: DEFAULT_NOTES, DEFAULT_EMAILS: DEFAULT_EMAILS, DEFAULT_SUFFIX: DEFAULT_SUFFIX, setNoteTemplates: setNoteTemplates, setEmailTemplates: setEmailTemplates, setNames: setNames, noteNames: noteNames, emailNames: emailNames, mergeNote: mergeNote, buildEmail: buildEmail, CHOICES: CHOICES,
+      addressText: addressText, polish: polish, buildGuide: buildGuide, linkRows: linkRows, csvRows: csvRows, noticeRows: noticeRows, DEFAULT_NOTES: DEFAULT_NOTES, DEFAULT_EMAILS: DEFAULT_EMAILS, DEFAULT_SUFFIX: DEFAULT_SUFFIX, setNoteTemplates: setNoteTemplates, setEmailTemplates: setEmailTemplates, setNames: setNames, noteNames: noteNames, emailNames: emailNames, mergeNote: mergeNote, buildEmail: buildEmail, CHOICES: CHOICES,
     };
   }
   if (typeof document === 'undefined') return;
@@ -533,6 +533,46 @@
       out.push({ cat: f.category || 'Other', title: f.title || f.url, url: url, note: f.note || '' });
     });
     return out;
+  }
+
+  // rows of the "Notices" sheet [{Category, Title, Content}] -> list (a row needs a Title)
+  function noticeRows(rows) {
+    const out = [];
+    (rows || []).forEach(function (r) {
+      const f = {};
+      Object.keys(r).forEach(function (k) { f[k.trim().toLowerCase()] = r[k] == null ? '' : String(r[k]).replace(/\r\n?/g, '\n'); });
+      const title = (f.title || '').trim();
+      if (!title) return;
+      out.push({ cat: (f.category || '').trim() || 'Other', title: title, content: f.content || '' });
+    });
+    return out;
+  }
+
+  // CSV text -> array of row objects (first row = headers). Handles quotes, commas and line breaks inside cells.
+  function csvRows(text) {
+    const rows = [];
+    let row = [], cur = '', q = false;
+    const s = String(text).replace(/^\uFEFF/, '');
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (q) {
+        if (ch === '"') { if (s[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+        else cur += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === ',') { row.push(cur); cur = ''; }
+      else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && s[i + 1] === '\n') i++;
+        row.push(cur); cur = ''; rows.push(row); row = [];
+      } else cur += ch;
+    }
+    if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+    if (!rows.length) return [];
+    const head = rows[0];
+    return rows.slice(1).filter(function (r) { return r.some(function (x) { return x !== ''; }); }).map(function (r) {
+      const o = {};
+      head.forEach(function (h, i) { o[h] = r[i] == null ? '' : r[i]; });
+      return o;
+    });
   }
 
   /* ---------- browser UI ---------- */
@@ -605,12 +645,14 @@
 
     function matches() {
       const items = opts.items();
-      const q = input.value.trim().toLowerCase();
-      if (!q || (selected && q === selected.label.toLowerCase())) return items;   // nothing typed: show everything
+      const raw = input.value.trim().toLowerCase();
+      if (!raw || (selected && raw === selected.label.toLowerCase())) return items;   // nothing typed: show everything
+      // Thai place names are often typed with a prefix (ตำบล / อำเภอ / จังหวัด / ต. / อ. / จ.): ignore it
+      const q = raw.replace(/^(ตำบล|แขวง|อำเภอ|เขต|จังหวัด|ต\.|อ\.|จ\.)\s*/, '') || raw;
       const starts = [], rest = [];
       items.forEach(function (it) {
         if ((it.label + ' ' + (it.hay || '')).toLowerCase().indexOf(q) < 0) return;
-        (it.label.toLowerCase().indexOf(q) === 0 ? starts : rest).push(it);
+        (it.label.toLowerCase().indexOf(q) === 0 || (it.th && it.th.indexOf(q) === 0) ? starts : rest).push(it);
       });
       return starts.concat(rest);
     }
@@ -808,11 +850,13 @@
   function init() {
     let model = [];
     let links = [];
+    let notices = [];
+    let noticesRender = function () {};
     let linksRender = function () {};
     // built-in copy of the Templates / Symptom names / Links sheets (extra-data.js)
     if (root.PD_EXTRA) {
       setNoteTemplates(root.PD_EXTRA.notes); setEmailTemplates(root.PD_EXTRA.emails);
-      setNames(root.PD_EXTRA.names); links = linkRows(root.PD_EXTRA.links);
+      setNames(root.PD_EXTRA.names); links = linkRows(root.PD_EXTRA.links); notices = noticeRows(root.PD_EXTRA.notices);
     }
     let guide = Array.isArray(root.PD_GUIDE) ? buildGuide(root.PD_GUIDE) : {};   // e-mail content (Guide sheet)
     let lastNote = '';          // the note as last generated; hand edits are merged with each new version
@@ -1054,8 +1098,8 @@
     provinces.forEach(function (p, pi) {
       p.d.forEach(function (d) {
         const di = DISTS.length;
-        DISTS.push({ n: d.n, pi: pi, zips: Array.from(new Set(d.s.map(function (x) { return x[1]; }))).sort() });
-        d.s.forEach(function (x) { SUBS.push({ n: x[0], zip: x[1], di: di, pi: pi }); });
+        DISTS.push({ n: d.n, t: d.t || '', pi: pi, zips: Array.from(new Set(d.s.map(function (x) { return x[1]; }))).sort() });
+        d.s.forEach(function (x) { SUBS.push({ n: x[0], zip: x[1], t: x[2] || '', di: di, pi: pi }); });
       });
     });
     SUBS.forEach(function (s, i) { s.id = i; });
@@ -1064,14 +1108,16 @@
     const cur = { pi: -1, di: -1, si: -1 };
 
     // entries with the same English name get the postcode (then #n) added so they can be told apart
-    function labelled(list, nameOf, hintOf, metaOf, hayOf, idOf) {
+    function labelled(list, nameOf, hintOf, metaOf, hayOf, idOf, thOf) {
       const seen = {}, used = {};
       list.forEach(function (x) { seen[nameOf(x)] = (seen[nameOf(x)] || 0) + 1; });
       return list.map(function (x) {
         const n = nameOf(x);
         const l = seen[n] > 1 ? n + ' (' + hintOf(x) + ')' : n;
         used[l] = (used[l] || 0) + 1;
-        return { label: used[l] > 1 ? l + ' #' + used[l] : l, value: idOf(x), hay: hayOf(x), meta: metaOf(x) };
+        const th = thOf ? thOf(x) : '';
+        return { label: used[l] > 1 ? l + ' #' + used[l] : l, value: idOf(x), hay: hayOf(x) + (th ? ' ' + th : ''),
+          meta: (th ? th + (metaOf(x) ? ' · ' : '') : '') + metaOf(x), th: th };
       });
     }
     function subItems() {
@@ -1081,16 +1127,21 @@
       const showWhere = cur.di < 0;
       return labelled(list, function (s) { return s.n; }, function (s) { return s.zip; },
         function (s) { return showWhere ? DISTS[s.di].n + ', ' + provinces[s.pi].n : s.zip; },
-        function (s) { return s.n + ' ' + DISTS[s.di].n + ' ' + provinces[s.pi].n; }, function (s) { return s.id; });
+        function (s) { return s.n + ' ' + DISTS[s.di].n + ' ' + provinces[s.pi].n + ' ' + s.t + ' ' + DISTS[s.di].t + ' ' + provinces[s.pi].t; },
+        function (s) { return s.id; }, function (s) { return s.t; });
     }
     function distItems() {
       let ids = DISTS_SORTED;
       if (cur.pi >= 0) ids = ids.filter(function (i) { return DISTS[i].pi === cur.pi; });
       return labelled(ids, function (i) { return DISTS[i].n; }, function (i) { return DISTS[i].zips[0]; },
         function (i) { return cur.pi < 0 ? provinces[DISTS[i].pi].n : ''; },
-        function (i) { return DISTS[i].n + ' ' + provinces[DISTS[i].pi].n; }, function (i) { return i; });
+        function (i) { return DISTS[i].n + ' ' + provinces[DISTS[i].pi].n + ' ' + DISTS[i].t + ' ' + provinces[DISTS[i].pi].t; },
+        function (i) { return i; }, function (i) { return DISTS[i].t; });
     }
-    const provItems = provinces.map(function (p, i) { return { label: p.n, value: i }; });
+    const provItems = provinces.map(function (p, i) {
+      const th = p.t || '';
+      return { label: p.n, value: i, th: th, hay: th + (p.n === 'Bangkok' ? ' กทม กรุงเทพ' : ''), meta: th };
+    });
 
     function setAddrLabels(bkk) {
       $('districtLabel').textContent = bkk === null ? 'District' : bkk ? 'District (Khet)' : 'District (Amphoe)';
@@ -1370,6 +1421,37 @@
     $('linksModal').addEventListener('mousedown', function (e) { if (e.target === $('linksModal')) linksClose(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('linksModal').hidden) linksClose(); });
 
+    /* --- notices: headings that open to show the text; Copy copies the text --- */
+    noticesRender = function () {
+      const q = $('noticesSearch').value.trim().toLowerCase();
+      const box = $('noticesList');
+      box.textContent = '';
+      let last = null, shown = 0;
+      notices.forEach(function (n) {
+        if (q && (n.cat + ' ' + n.title + ' ' + n.content).toLowerCase().indexOf(q) < 0) return;
+        if (n.cat !== last) { box.appendChild(el('h3', { text: n.cat })); last = n.cat; }
+        const d = el('details', { class: 'notice' });
+        if (q) d.setAttribute('open', '');
+        const cp = el('button', { type: 'button', class: 'btn ghost small', text: 'Copy' });
+        cp.addEventListener('click', function (e) {
+          e.preventDefault();
+          copyText(n.content).then(function () { flash(cp, 'Copied'); }, function () { flash(cp, 'Failed'); });
+        });
+        d.appendChild(el('summary', {}, [el('span', { text: n.title }), cp]));
+        d.appendChild(el('div', { class: 'notice-body', text: n.content }));
+        box.appendChild(d);
+        shown++;
+      });
+      if (!shown) box.appendChild(el('p', { class: 'muted', text: notices.length ? 'No match.' : 'No notices yet. Add them in the sheet “Notices” of troubleshooting.xlsx.' }));
+    };
+    function noticesOpen() { $('noticesModal').hidden = false; noticesRender(); $('noticesSearch').focus(); }
+    function noticesClose() { $('noticesModal').hidden = true; }
+    $('noticesBtn').addEventListener('click', noticesOpen);
+    $('noticesClose').addEventListener('click', noticesClose);
+    $('noticesSearch').addEventListener('input', noticesRender);
+    $('noticesModal').addEventListener('mousedown', function (e) { if (e.target === $('noticesModal')) noticesClose(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('noticesModal').hidden) noticesClose(); });
+
     /* --- database --- */
     function applyModel(m, label) {
       if (!m.length) {
@@ -1385,24 +1467,34 @@
       updateNote();
     }
 
+    // get(name) -> array of row objects, or null when that sheet does not exist
+    function applySheets(get, label) {
+      const X = root.PD_EXTRA || {};
+      const steps = get('Steps');
+      if (!steps) throw new Error('The sheet "Steps" is missing.');
+      setNoteTemplates(get('Note templates') || X.notes);
+      setEmailTemplates(get('Email templates') || X.emails);
+      fillNoteTypes();
+      mail.draft = {};
+      setNames(get('Symptom names') || X.names);
+      links = linkRows(get('Links') || X.links);
+      notices = noticeRows(get('Notices') || X.notices);
+      linksRender();
+      noticesRender();
+      const g = get('Guide');
+      if (g) guide = buildGuide(g);
+      applyModel(buildModel(steps), label);
+    }
+
     function applyBuffer(buf, label) {
       if (typeof XLSX === 'undefined') {
         throw new Error('The Excel reader (SheetJS) did not load (blocked network or offline).');
       }
       const wb = XLSX.read(buf, { type: 'array' });
-      const ws = wb.Sheets.Steps || wb.Sheets[wb.SheetNames[0]];
-      // Templates / Symptom names / Links sheets (optional; built-in copy is used when a sheet is missing)
-      const X = root.PD_EXTRA || {};
-      const sheet = function (n) { return wb.Sheets[n] ? XLSX.utils.sheet_to_json(wb.Sheets[n], { defval: '' }) : null; };
-      setNoteTemplates(sheet('Note templates') || X.notes);
-      setEmailTemplates(sheet('Email templates') || X.emails);
-      fillNoteTypes();
-      mail.draft = {};
-      setNames(wb.Sheets['Symptom names'] ? XLSX.utils.sheet_to_json(wb.Sheets['Symptom names'], { defval: '' }) : (root.PD_EXTRA || {}).names);
-      links = linkRows(wb.Sheets.Links ? XLSX.utils.sheet_to_json(wb.Sheets.Links, { defval: '' }) : (root.PD_EXTRA || {}).links);
-      linksRender();
-      if (wb.Sheets.Guide) guide = buildGuide(XLSX.utils.sheet_to_json(wb.Sheets.Guide, { defval: '' }));
-      applyModel(buildModel(XLSX.utils.sheet_to_json(ws, { defval: '' })), label);
+      applySheets(function (n) {
+        const ws = n === 'Steps' ? (wb.Sheets.Steps || wb.Sheets[wb.SheetNames[0]]) : wb.Sheets[n];
+        return ws ? XLSX.utils.sheet_to_json(ws, { defval: '' }) : null;
+      }, label);
     }
 
     function fetchOk(url) {
@@ -1412,17 +1504,54 @@
       });
     }
 
+    /* --- Google Sheets (config.js): the whole workbook as .xlsx, or one CSV per sheet --- */
+    const SHEET_SIGNATURE = {      // a sheet is accepted only if its header row has these columns
+      'Steps': ['symptom', 'step'], 'Guide': ['symptom', 'step no'], 'Note templates': ['name', 'text'],
+      'Email templates': ['template', 'language', 'body'], 'Symptom names': ['symptom', 'thai name'],
+      'Notices': ['title', 'content'], 'Links': ['url'],
+    };
+    function loadGoogleCsv(id) {
+      const names = Object.keys(SHEET_SIGNATURE);
+      return Promise.all(names.map(function (n) {
+        const url = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(id) + '/gviz/tq?tqx=out:csv&sheet=' + encodeURIComponent(n);
+        return fetch(url, { cache: 'no-cache' }).then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.text();
+        }).then(function (txt) {
+          const rows = csvRows(txt);
+          const head = rows.length ? Object.keys(rows[0]).map(function (k) { return k.trim().toLowerCase(); }) : [];
+          const ok = SHEET_SIGNATURE[n].every(function (c) { return head.indexOf(c) >= 0; });
+          return ok ? rows : null;     // Google returns the first sheet when a name does not exist: check the header
+        }, function (err) { if (n === 'Steps') throw err; return null; });
+      })).then(function (all) {
+        const data = {};
+        names.forEach(function (n, i) { data[n] = all[i]; });
+        return data;
+      });
+    }
+    function sourceList() {
+      const cfg = root.PD_CONFIG || {};
+      const q = (typeof location !== 'undefined' && location.search) ? new URLSearchParams(location.search) : null;
+      const id = (q && q.get('sheet')) || cfg.sheetId || '';
+      const list = [];
+      if (cfg.xlsxUrl) {
+        list.push(function () { return fetchOk(cfg.xlsxUrl).then(function (buf) { applyBuffer(buf, 'Google Sheets'); }); });
+      }
+      if (id) {
+        list.push(function () { return loadGoogleCsv(id).then(function (d) { applySheets(function (n) { return d[n] || null; }, 'Google Sheets'); }); });
+      }
+      ['troubleshooting.xlsx', 'data/troubleshooting.xlsx'].forEach(function (path) {
+        list.push(function () { return fetchOk(path).then(function (buf) { applyBuffer(buf, path); }); });
+      });
+      return list;
+    }
+
     function loadDefault() {
       setStatus('Loading database…');
-      // 1) troubleshooting.xlsx (repo root, or data/ folder) so edits to the Excel go live,
-      // 2) built-in copy in data.js
-      const paths = ['troubleshooting.xlsx', 'data/troubleshooting.xlsx'];
-      paths.reduce(function (chain, path) {
-        return chain.catch(function () {
-          return fetchOk(path).then(function (buf) { return { buf: buf, path: path }; });
-        });
+      // 1) Google Sheets (config.js), 2) troubleshooting.xlsx in the repo, 3) built-in copy in data.js
+      sourceList().reduce(function (chain, load) {
+        return chain.catch(function () { return load(); });
       }, Promise.reject())
-        .then(function (r) { applyBuffer(r.buf, r.path); })
         .catch(function () {
           if (Array.isArray(root.PD_DATA) && root.PD_DATA.length) {
             applyModel(buildModel(root.PD_DATA), 'built-in data');

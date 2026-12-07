@@ -87,6 +87,7 @@ python3 build_data.py troubleshooting.xlsx data.js
 | **Note templates** | Case note หนึ่งแถว = หนึ่งประเภทใน dropdown (New case / Customer follow up / Agent follow up) **เพิ่มแถวใหม่ = เพิ่มประเภทใหม่** แถวแรกคือค่าเริ่มต้น. ชื่อที่ขึ้นต้นด้วย `(` เป็นค่าตั้ง ไม่ใช่ประเภท (เช่น `(Email phonetic suffix)`) |
 | **Email templates** | อีเมลหนึ่งแถว = หนึ่งแบบใน Draft email. คอลัมน์: Template, Language (TH/EN), Subject (ว่าง = ใช้ค่าเริ่มต้น), Body, และ Lead / Step title / Symptom title (ใช้เฉพาะแบบที่มี `{CONTENT}`). แถวชื่อ `Header` / `Footer` (แยกตามภาษา) คือส่วนหัว/ท้ายที่ใช้ร่วมกัน ถูกแทนที่ที่ `{HEADER}` / `{FOOTER}` ใน Body อื่น |
 | **Symptom names** | ชื่ออาการภาษาไทยที่ใช้ในอีเมล |
+| **Notices** | หัวข้อประกาศ/ข้อควรรู้ (Category, Title, Content) ปุ่ม 📌 Notices กดหัวข้อเพื่อเปิดเนื้อหา มีปุ่ม Copy |
 | **Links** | ลิงก์ที่ใช้บ่อย (Category, Title, URL, Note) ปุ่ม 🔗 Links |
 | **Guide** | ขั้นตอนที่ส่งให้ลูกค้า (ใช้ที่ `{CONTENT}`) |
 
@@ -98,3 +99,26 @@ Placeholders (พิมพ์ตัวพิมพ์ใหญ่ในวงเ
 ขึ้นบรรทัดใหม่ในช่อง Excel: Alt + Enter. ถ้าลบทุกแถวของชีทออก ระบบจะใช้ข้อความเริ่มต้นที่ฝังในโค้ด
 
 สำรองสำหรับเปิดหน้าเว็บจากไฟล์โดยตรง: `extra-data.js` (`python3 build_extra_data.py troubleshooting.xlsx extra-data.js`) — บน GitHub Pages ไม่จำเป็น เพราะเว็บอ่าน Excel โดยตรง
+
+## ใช้ Google Sheets เป็นฐานข้อมูล (ผู้ดูแลแก้ในชีท ไม่ต้องอัปโหลดอะไร)
+
+ทำครั้งเดียวโดยผู้ดูแลระบบ:
+1. อัปโหลด `troubleshooting.xlsx` ขึ้น Google Drive → เปิดด้วย Google Sheets → **File → Save as Google Sheets** (ชื่อชีทและหัวคอลัมน์ต้องเหมือนเดิมทุกตัว)
+2. **Share** → General access = **Anyone with the link → Viewer** (ผู้ดูแลที่ต้องแก้: เพิ่มอีเมลเป็น **Editor**)
+3. คัดลอก **Sheet ID** จากที่อยู่ของชีท `https://docs.google.com/spreadsheets/d/`**`<ID ตรงนี้>`**`/edit`
+4. ทดสอบก่อน: เปิดหน้าเว็บแล้วต่อท้าย `?sheet=<ID>` เช่น `https://.../index.html?sheet=<ID>` — แถบสถานะต้องขึ้น **Google Sheets**
+5. ใช้ถาวร: แก้ไฟล์ `config.js` บน GitHub ใส่ `sheetId: '<ID>'` แล้ว Commit (ทำครั้งเดียว)
+
+หลังจากนั้นผู้ดูแลแก้ใน Google Sheets ได้เลย มีผลกับทุกคนเมื่อรีเฟรชหน้าเว็บ (อาจช้าได้ราวหนึ่งถึงไม่กี่นาที)
+
+ข้อควรรู้
+- ลำดับการอ่าน: Google Sheets → `troubleshooting.xlsx` ใน GitHub → ข้อมูลฝังในโค้ด ถ้า Google อ่านไม่ได้ เว็บจะใช้ไฟล์ใน GitHub แทน (แถบสถานะบอกแหล่งที่ใช้) ควรอัปเดตไฟล์ใน GitHub เป็นครั้งคราวให้ตรงกับชีท
+- ชีทที่ไม่มีใน Google (หรือหัวคอลัมน์ไม่ตรง) จะใช้ข้อมูลสำรองของระบบแทน
+- ขึ้นบรรทัดใหม่ในช่อง: **Ctrl+Enter** (Mac: Cmd+Enter)
+- ห้ามเปลี่ยนชื่อชีท/หัวคอลัมน์ แถวแรก ทุกคนที่มีลิงก์อ่านข้อมูลชีทได้ จึงห้ามใส่ข้อมูลลูกค้าลงในชีท
+- ประวัติการแก้ไข: Google Sheets → File → Version history (ย้อนกลับได้)
+
+## ค้นหาที่อยู่เป็นภาษาไทย
+
+ช่อง Subdistrict / District / Province พิมพ์ค้นหาเป็นภาษาไทยได้ (เช่น `ท่าทองใหม่`, `กาญจนดิษฐ์`, `สุราษฎร์`, `กทม`) พิมพ์คำนำหน้า `ตำบล / แขวง / อำเภอ / เขต / จังหวัด / ต. / อ. / จ.` ได้ ระบบข้ามคำนำหน้าให้ รายการยังแสดงชื่อภาษาอังกฤษ (มีชื่อไทยตัวเล็กกำกับ) และ Case note ใช้ภาษาอังกฤษเหมือนเดิม
+ข้อมูลชื่อไทยอยู่ในชีท Address ของ `thai_address.xlsx` (คอลัมน์ `... (TH)`) สร้าง `address-data.js` ใหม่ด้วย `python3 build_address.py thai_address.xlsx address-data.js`
