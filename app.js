@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'v2026-12-07c';
+  const VERSION = 'v2026-12-07e';
 
   /* ---------- text polish: spelling and capital letters for everything shown / put in the case note ---------- */
 
@@ -458,6 +458,28 @@
     return g;
   }
 
+  // "Guide_FullText" rows [{Symptom, Symptom (Thai), Full message ... (Thai), Full message ... (English)}]:
+  // one ready-made customer message per symptom. Used for symptoms that have no rows in the "Guide" sheet
+  // (e.g. a new symptom), and its Thai name fills a missing entry of "Symptom names".
+  function addFullText(guide, rows) {
+    const g = Object.assign({}, guide || {});
+    (rows || []).forEach(function (r) {
+      const f = {};
+      Object.keys(r).forEach(function (k) { f[k.trim().toLowerCase()] = r[k] == null ? '' : String(r[k]).trim(); });
+      const name = f.symptom;
+      if (!name) return;
+      if (f['symptom (thai)'] && !TH_SYMPTOM[name]) TH_SYMPTOM[name] = f['symptom (thai)'];
+      const pick = function (lang) {
+        const k = Object.keys(f).filter(function (x) { return x.indexOf('full message') === 0 && x.indexOf('(' + lang + ')') > 0; })[0];
+        return k ? f[k] : '';
+      };
+      const th = pick('thai'), en = pick('english');
+      const old = g[name];
+      if ((!old || !old.steps.length) && (th || en)) g[name] = { intro: {}, closing: {}, steps: [], full: { th: th, en: en } };
+    });
+    return g;
+  }
+
   // s = same shape as buildNote (customer, machine, case, symptoms, guide). The content is the step-by-step guide
   // of the chosen symptoms (what the customer should do), not the results the agent clicked.
   function emailTemplate(lang, name) {
@@ -475,10 +497,11 @@
     T = T || emailTemplate(lang);
     const items = (s.symptoms || []).filter(function (sl) { return sl.symptom && s.guide && s.guide[sl.symptom.name]; });
     if (!items.length) return '';
-    const L = [T.lead || '', ''];
+    const L = items.some(function (sl) { return !s.guide[sl.symptom.name].full; }) ? [T.lead || '', ''] : [];
     items.forEach(function (sl, i) {
       const g = s.guide[sl.symptom.name];
       if (items.length > 1) L.push(fill(T.sym || 'Symptom {N}: {SYMPTOM}', { N: String(i + 1), SYMPTOM: lang === 'th' ? (TH_SYMPTOM[sl.symptom.name] || sl.symptom.title) : sl.symptom.title }), '');
+      if (g.full) { L.push(g.full[lang] || g.full.th || g.full.en, ''); return; }
       let k = 0;
       g.steps.forEach(function (st) {
         if (st.aud !== 'Customer') return;
@@ -486,7 +509,7 @@
         L.push(fill(T.step || 'Step {N}: {HEADING}', { N: String(k), HEADING: st.head[lang] || st.head.th }), st.text[lang] || st.text.th, '');
       });
     });
-    const cl = s.guide[items[0].symptom.name].closing;
+    const cl = s.guide[items[items.length - 1].symptom.name].closing;
     if (cl && (cl[lang] || cl.th)) L.push(cl[lang] || cl.th);
     else L.pop();
     return L.join('\n');
@@ -515,7 +538,7 @@
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
       buildModel: buildModel, buildNote: buildNote, resultLabel: resultLabel, stepLines: stepLines,
-      addressText: addressText, polish: polish, buildGuide: buildGuide, linkRows: linkRows, csvRows: csvRows, noticeRows: noticeRows, DEFAULT_NOTES: DEFAULT_NOTES, DEFAULT_EMAILS: DEFAULT_EMAILS, DEFAULT_SUFFIX: DEFAULT_SUFFIX, setNoteTemplates: setNoteTemplates, setEmailTemplates: setEmailTemplates, setNames: setNames, noteNames: noteNames, emailNames: emailNames, mergeNote: mergeNote, buildEmail: buildEmail, CHOICES: CHOICES,
+      addressText: addressText, polish: polish, buildGuide: buildGuide, linkRows: linkRows, addFullText: addFullText, csvRows: csvRows, noticeRows: noticeRows, DEFAULT_NOTES: DEFAULT_NOTES, DEFAULT_EMAILS: DEFAULT_EMAILS, DEFAULT_SUFFIX: DEFAULT_SUFFIX, setNoteTemplates: setNoteTemplates, setEmailTemplates: setEmailTemplates, setNames: setNames, noteNames: noteNames, emailNames: emailNames, mergeNote: mergeNote, buildEmail: buildEmail, CHOICES: CHOICES,
     };
   }
   if (typeof document === 'undefined') return;
@@ -1470,20 +1493,34 @@
     // get(name) -> array of row objects, or null when that sheet does not exist
     function applySheets(get, label) {
       const X = root.PD_EXTRA || {};
+      const missing = [], warn = [];
+      const sheet = function (n) { const r = get(n); if (!r) missing.push(n); return r; };
       const steps = get('Steps');
       if (!steps) throw new Error('The sheet "Steps" is missing.');
-      setNoteTemplates(get('Note templates') || X.notes);
-      setEmailTemplates(get('Email templates') || X.emails);
+      setNoteTemplates(sheet('Note templates') || X.notes);
+      setEmailTemplates(sheet('Email templates') || X.emails);
       fillNoteTypes();
       mail.draft = {};
-      setNames(get('Symptom names') || X.names);
-      links = linkRows(get('Links') || X.links);
-      notices = noticeRows(get('Notices') || X.notices);
+      setNames(sheet('Symptom names') || X.names);
+      links = linkRows(sheet('Links') || X.links);
+      notices = noticeRows(sheet('Notices') || X.notices);
       linksRender();
       noticesRender();
-      const g = get('Guide');
-      if (g) guide = buildGuide(g);
-      applyModel(buildModel(steps), label);
+      const g = sheet('Guide');
+      if (g) {
+        guide = buildGuide(g);
+        // Google can return blanks for a column that mixes numbers and text (Step No: 1, 2, Intro, Closing)
+        const blank = g.filter(function (r) {
+          const k = Object.keys(r).filter(function (x) { return x.trim().toLowerCase() === 'step no'; })[0];
+          return k && String(r[k]).trim() === '' && String(r.Symptom || r.symptom || '').trim() !== '';
+        }).length;
+        if (blank) warn.push('Guide: ' + blank + ' rows have an empty Step No (format that column as Plain text)');
+      }
+      guide = addFullText(guide, sheet('Guide_FullText'));
+      let note = label;
+      if (/google/i.test(label) && missing.length) note += ' · not read, built-in used: ' + missing.join(', ');
+      if (warn.length) note += ' · ⚠ ' + warn.join('; ');
+      applyModel(buildModel(steps), note);
     }
 
     function applyBuffer(buf, label) {
@@ -1508,7 +1545,7 @@
     const SHEET_SIGNATURE = {      // a sheet is accepted only if its header row has these columns
       'Steps': ['symptom', 'step'], 'Guide': ['symptom', 'step no'], 'Note templates': ['name', 'text'],
       'Email templates': ['template', 'language', 'body'], 'Symptom names': ['symptom', 'thai name'],
-      'Notices': ['title', 'content'], 'Links': ['url'],
+      'Notices': ['title', 'content'], 'Links': ['url'], 'Guide_FullText': ['symptom', 'symptom (thai)'],
     };
     function loadGoogleCsv(id) {
       const names = Object.keys(SHEET_SIGNATURE);
