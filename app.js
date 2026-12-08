@@ -313,7 +313,7 @@
       else body.push('-');
     });
     const vars = {
-      CHANNEL: v(k.channel) || 'Inbound/Outbound', CASE_NO: v(k.no), TIME: v(k.time), AGENT: v(k.agent),
+      CHANNEL: v(k.channel), CASE_NO: v(k.no), TIME: v(k.time), AGENT: v(k.agent),
       NAME: v(c.name), PHONE: v(c.phone), ALT: v(c.alt) || 'N',
       EMAIL: v(c.email) + (v(c.email) && c.phonetic ? SUFFIX : ''),
       ADDRESS: addressText(c, s.addr),
