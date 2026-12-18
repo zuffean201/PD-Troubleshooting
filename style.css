@@ -223,8 +223,3 @@ label.check input { width: auto; }
 .notice[open] summary::before { content: "▾"; }
 .notice summary span { flex: 1; }
 .notice-body { white-space: pre-wrap; padding: 4px 12px 12px 26px; font-size: 14px; }
-
-.files-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
-.link-row input[type="checkbox"] { width: auto; flex: 0 0 auto; }
-.link-row strong { flex: 0 1 auto; }
-.files-tools [hidden] { display: none; }
