@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'v2026-12-18a';
+  const VERSION = 'v2026-12-18b';
 
   /* ---------- text polish: spelling and capital letters for everything shown / put in the case note ---------- */
 
@@ -1576,6 +1576,7 @@
         .then(function () { btn.disabled = false; });
     }
     filesRender = function () {
+      if (!$('filesSearch')) return;
       const q = $('filesSearch').value.trim().toLowerCase();
       const box = $('filesList');
       box.textContent = '';
@@ -1600,6 +1601,7 @@
       $('filesDl').disabled = !sel.length;
       $('filesZip').hidden = !(sel.length > 1 && sel.every(function (f) { return f.local; }));
     }
+    if ($('filesBtn') && $('filesModal') && $('filesSearch')) {   // older index.html has no Files button
     $('filesAll').addEventListener('click', function () { fileShown.forEach(function (f) { filePick[f.id] = true; }); filesRender(); });
     $('filesNone').addEventListener('click', function () { Object.keys(filePick).forEach(function (k) { delete filePick[k]; }); filesRender(); });
     $('filesDl').addEventListener('click', function () { fileMany(fileSelected()); });
@@ -1612,6 +1614,7 @@
     $('filesSearch').addEventListener('input', filesRender);
     $('filesModal').addEventListener('mousedown', function (e) { if (e.target === $('filesModal')) filesClose(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('filesModal').hidden) filesClose(); });
+    }
 
     /* --- database --- */
     function applyModel(m, label) {
