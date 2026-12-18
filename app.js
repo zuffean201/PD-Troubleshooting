@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'v2026-12-18c';
+  const VERSION = 'v2026-12-18d';
 
   /* ---------- text polish: spelling and capital letters for everything shown / put in the case note ---------- */
 
@@ -544,7 +544,7 @@
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
       buildModel: buildModel, buildNote: buildNote, resultLabel: resultLabel, stepLines: stepLines,
-      addressText: addressText, polish: polish, buildGuide: buildGuide, linkRows: linkRows, addFullText: addFullText, csvRows: csvRows, noticeRows: noticeRows, fileRows: fileRows, fileHref: fileHref, DEFAULT_NOTES: DEFAULT_NOTES, DEFAULT_EMAILS: DEFAULT_EMAILS, DEFAULT_SUFFIX: DEFAULT_SUFFIX, setNoteTemplates: setNoteTemplates, setEmailTemplates: setEmailTemplates, setNames: setNames, noteNames: noteNames, emailNames: emailNames, mergeNote: mergeNote, buildEmail: buildEmail, CHOICES: CHOICES,
+      addressText: addressText, polish: polish, buildGuide: buildGuide, linkRows: linkRows, addFullText: addFullText, csvRows: csvRows, noticeRows: noticeRows, DEFAULT_NOTES: DEFAULT_NOTES, DEFAULT_EMAILS: DEFAULT_EMAILS, DEFAULT_SUFFIX: DEFAULT_SUFFIX, setNoteTemplates: setNoteTemplates, setEmailTemplates: setEmailTemplates, setNames: setNames, noteNames: noteNames, emailNames: emailNames, mergeNote: mergeNote, buildEmail: buildEmail, CHOICES: CHOICES,
     };
   }
   if (typeof document === 'undefined') return;
@@ -602,48 +602,6 @@
       head.forEach(function (h, i) { o[h] = r[i] == null ? '' : r[i]; });
       return o;
     });
-  }
-
-  // Share link / path in the "File" column -> address the browser can download from
-  function fileHref(file) {
-    const u = String(file || '').trim();
-    if (!/^https?:\/\//i.test(u)) return u;                       // a path inside the GitHub project
-    let m;
-    if ((m = u.match(/drive\.google\.com\/file\/d\/([\w-]+)/)) || (m = u.match(/drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([\w-]+)/))) {
-      return 'https://drive.google.com/uc?export=download&id=' + m[1];
-    }
-    if ((m = u.match(/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([\w-]+)/))) {
-      return 'https://docs.google.com/' + m[1] + '/d/' + m[2] + '/export?format=' + { document: 'docx', spreadsheets: 'xlsx', presentation: 'pptx' }[m[1]];
-    }
-    if (/^https?:\/\/(1drv\.ms|onedrive\.live\.com)\//i.test(u)) {       // OneDrive (personal)
-      const b64 = btoa(unescape(encodeURIComponent(u))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
-      return 'https://api.onedrive.com/v1.0/shares/u!' + b64 + '/root/content';
-    }
-    if (/\.sharepoint\.com\//i.test(u) && !/[?&]download=1/.test(u)) return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'download=1';
-    return u;
-  }
-  function fileTypes() {
-    return { pdf: ['📕', 'PDF'], doc: ['📄', 'Word'], docx: ['📄', 'Word'], xls: ['📊', 'Excel'], xlsx: ['📊', 'Excel'],
-    csv: ['📊', 'CSV'], ppt: ['📽', 'PowerPoint'], pptx: ['📽', 'PowerPoint'], png: ['🖼', 'Image'], jpg: ['🖼', 'Image'],
-    jpeg: ['🖼', 'Image'], gif: ['🖼', 'Image'], webp: ['🖼', 'Image'], zip: ['🗜', 'ZIP'], txt: ['📝', 'Text'] };
-  }
-  // rows of the "Files" sheet [{Category, Title, File, Type, Note}] -> list (a row needs Title and File)
-  function fileRows(rows) {
-    const out = [];
-    (rows || []).forEach(function (r) {
-      const f = {};
-      Object.keys(r).forEach(function (k) { f[k.trim().toLowerCase()] = r[k] == null ? '' : String(r[k]).trim(); });
-      if (!f.title || !f.file) return;
-      const local = !/^[a-z][a-z0-9+.-]*:/i.test(f.file);
-      if (!local && !/^https?:\/\//i.test(f.file)) return;             // only web links or project paths
-      if (local && /(^|[\\/])\.\.([\\/]|$)/.test(f.file)) return;     // no ../ paths
-      const path = f.file.split(/[?#]/)[0];
-      const ext = (f.type || (/\.[a-z0-9]{2,5}$/i.test(path) ? path.split('.').pop() : '')).toLowerCase().replace(/^\./, '');
-      const t = fileTypes()[ext] || ['📎', ext ? ext.toUpperCase() : 'File'];
-      out.push({ id: out.length, cat: f.category || 'Other', title: f.title, note: f.note || '', local: local,
-        href: fileHref(f.file), icon: t[0], kind: t[1], name: local ? path.split('/').pop() : '' });
-    });
-    return out;
   }
 
   /* ---------- browser UI ---------- */
@@ -922,14 +880,12 @@
     let model = [];
     let links = [];
     let notices = [];
-    let files = [];
-    let filesRender = function () {};
     let noticesRender = function () {};
     let linksRender = function () {};
     // built-in copy of the Templates / Symptom names / Links sheets (extra-data.js)
     if (root.PD_EXTRA) {
       setNoteTemplates(root.PD_EXTRA.notes); setEmailTemplates(root.PD_EXTRA.emails);
-      setNames(root.PD_EXTRA.names); links = linkRows(root.PD_EXTRA.links); notices = noticeRows(root.PD_EXTRA.notices); files = fileRows(root.PD_EXTRA.files);
+      setNames(root.PD_EXTRA.names); links = linkRows(root.PD_EXTRA.links); notices = noticeRows(root.PD_EXTRA.notices);
     }
     let guide = Array.isArray(root.PD_GUIDE) ? buildGuide(root.PD_GUIDE) : {};   // e-mail content (Guide sheet)
     let lastNote = '';          // the note as last generated; hand edits are merged with each new version
@@ -1538,90 +1494,6 @@
     $('noticesModal').addEventListener('mousedown', function (e) { if (e.target === $('noticesModal')) noticesClose(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('noticesModal').hidden) noticesClose(); });
 
-    /* --- files: search, tick, download one / selected / all (a ZIP for files stored in the project) --- */
-    const filePick = {};
-    let fileShown = [];
-    function fileSelected() { return files.filter(function (f) { return filePick[f.id]; }); }
-    function fileGo(f, quiet) {          // start one download
-      if (f.local) {
-        const a = el('a', { href: f.href, download: f.name || '' });
-        document.body.appendChild(a); a.click(); a.remove();
-      } else if (quiet) {                // several at once: hidden frames avoid the pop-up blocker
-        const fr = el('iframe', { src: f.href, style: 'display:none' });
-        document.body.appendChild(fr);
-        setTimeout(function () { fr.remove(); }, 120000);
-      } else {
-        const a = el('a', { href: f.href, target: '_blank', rel: 'noopener noreferrer' });
-        document.body.appendChild(a); a.click(); a.remove();
-      }
-    }
-    function fileMany(list) {
-      if (!list.length) return;
-      if (list.length === 1) { fileGo(list[0], false); return; }
-      list.forEach(function (f, i) { setTimeout(function () { fileGo(f, true); }, i * 800); });
-    }
-    function fileZip(list, btn) {
-      if (typeof JSZip === 'undefined') { flash(btn, 'ZIP library missing'); return; }
-      const zip = new JSZip(), used = {};
-      btn.disabled = true;
-      Promise.all(list.map(function (f) {
-        return fetch(f.href).then(function (res) {
-          if (!res.ok) throw new Error(f.title + ': HTTP ' + res.status);
-          return res.blob();
-        }).then(function (b) {
-          let n = f.name || f.title; used[n] = (used[n] || 0) + 1;
-          if (used[n] > 1) n = n.replace(/(\.[^.]*)?$/, ' (' + used[n] + ')$1');
-          zip.file(n, b);
-        });
-      })).then(function () { return zip.generateAsync({ type: 'blob' }); }).then(function (blob) {
-        const a = el('a', { href: URL.createObjectURL(blob), download: 'files.zip' });
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
-        flash(btn, 'Done');
-      }).catch(function (err) { flash(btn, 'Failed'); showError('ZIP failed: ' + err.message); })
-        .then(function () { btn.disabled = false; });
-    }
-    filesRender = function () {
-      if (!$('filesSearch')) return;
-      const q = $('filesSearch').value.trim().toLowerCase();
-      const box = $('filesList');
-      box.textContent = '';
-      fileShown = files.filter(function (f) { return !q || (f.cat + ' ' + f.title + ' ' + f.note + ' ' + f.kind).toLowerCase().indexOf(q) >= 0; });
-      let last = null;
-      fileShown.forEach(function (f) {
-        if (f.cat !== last) { box.appendChild(el('h3', { text: f.cat })); last = f.cat; }
-        const cb = el('input', { type: 'checkbox', 'aria-label': 'Select ' + f.title });
-        cb.checked = !!filePick[f.id];
-        cb.addEventListener('change', function () { filePick[f.id] = cb.checked; filesCount(); });
-        const dl = el('button', { type: 'button', class: 'btn ghost small', text: 'Download' });
-        dl.addEventListener('click', function () { fileGo(f, false); });
-        box.appendChild(el('div', { class: 'link-row' }, [cb, el('span', { text: f.icon, title: f.kind }),
-          el('strong', { text: f.title }), el('span', { class: 'muted', text: f.note }), dl]));
-      });
-      if (!fileShown.length) box.appendChild(el('p', { class: 'muted', text: files.length ? 'No match.' : 'No files yet. Add them in the sheet “Files” (Category | Title | File | Type | Note).' }));
-      filesCount();
-    };
-    function filesCount() {
-      const sel = fileSelected();
-      $('filesDl').textContent = 'Download selected (' + sel.length + ')';
-      $('filesDl').disabled = !sel.length;
-      $('filesZip').hidden = !(sel.length > 1 && sel.every(function (f) { return f.local; }));
-    }
-    if ($('filesBtn') && $('filesModal') && $('filesSearch')) {   // older index.html has no Files button
-    $('filesAll').addEventListener('click', function () { fileShown.forEach(function (f) { filePick[f.id] = true; }); filesRender(); });
-    $('filesNone').addEventListener('click', function () { Object.keys(filePick).forEach(function (k) { delete filePick[k]; }); filesRender(); });
-    $('filesDl').addEventListener('click', function () { fileMany(fileSelected()); });
-    $('filesDlAll').addEventListener('click', function () { fileMany(fileShown); });
-    $('filesZip').addEventListener('click', function () { fileZip(fileSelected(), $('filesZip')); });
-    function filesOpen() { $('filesModal').hidden = false; filesRender(); $('filesSearch').focus(); }
-    function filesClose() { $('filesModal').hidden = true; }
-    $('filesBtn').addEventListener('click', filesOpen);
-    $('filesClose').addEventListener('click', filesClose);
-    $('filesSearch').addEventListener('input', filesRender);
-    $('filesModal').addEventListener('mousedown', function (e) { if (e.target === $('filesModal')) filesClose(); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('filesModal').hidden) filesClose(); });
-    }
-
     /* --- database --- */
     function applyModel(m, label) {
       if (!m.length) {
@@ -1653,15 +1525,13 @@
       notices = noticeRows(sheet('Notices') || X.notices);
       linksRender();
       noticesRender();
-      files = fileRows(sheet('Files') || X.files);
-      filesRender();
       const g = sheet('Guide');
       if (g) {
         guide = buildGuide(g);
       }
       guide = addFullText(guide, sheet('Guide_FullText'));
       let note = label;
-      const lost = missing.filter(function (n) { return ['Files', 'Links', 'Notices'].indexOf(n) < 0; });   // those three tabs are optional
+      const lost = missing.filter(function (n) { return ['Links', 'Notices'].indexOf(n) < 0; });   // those three tabs are optional
       if (/google/i.test(label) && lost.length) note += ' · not read, built-in used: ' + lost.join(', ');
       if (warn.length) note += ' · ⚠ ' + warn.join('; ');
       applyModel(buildModel(steps), note);
@@ -1689,7 +1559,7 @@
     const SHEET_SIGNATURE = {      // a sheet is accepted only if its header row has these columns
       'Steps': ['symptom', 'step'], 'Guide': ['symptom', 'step no'], 'Note templates': ['name', 'text'],
       'Email templates': ['template', 'language', 'body'], 'Symptom names': ['symptom', 'thai name'],
-      'Notices': ['title', 'content'], 'Links': ['url'], 'Guide_FullText': ['symptom', 'symptom (thai)'], 'Files': ['title', 'file'],
+      'Notices': ['title', 'content'], 'Links': ['url'], 'Guide_FullText': ['symptom', 'symptom (thai)'],
     };
     function loadGoogleCsv(id) {
       const names = Object.keys(SHEET_SIGNATURE);
