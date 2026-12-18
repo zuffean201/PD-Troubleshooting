@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 'v2026-12-18b';
+  const VERSION = 'v2026-12-18c';
 
   /* ---------- text polish: spelling and capital letters for everything shown / put in the case note ---------- */
 
@@ -449,7 +449,13 @@
       const name = str(f.symptom);
       if (!name) return;
       const e = g[name] || (g[name] = { intro: {}, closing: {}, steps: [] });
-      const no = str(f['step no']);
+      let no = str(f['step no']);
+      if (no === '') {   // Google blanks text in a column that is mostly numbers: work out Intro / Closing from the row
+        const h = (str(f.heading) + ' ' + str(f['heading (en)'])).toLowerCase();
+        if (/ข้อความเริ่มต้น|opening message/.test(h)) no = 'Intro';
+        else if (/ข้อความปิดท้าย|closing message/.test(h)) no = 'Closing';
+        else no = e.steps.length ? 'Closing' : 'Intro';
+      }
       const th = str(f['instructions (step by step)']), en = str(f['instructions (en)']);
       if (no === 'Intro') e.intro = { th: th, en: en };
       else if (no === 'Closing') e.closing = { th: th, en: en };
@@ -1652,16 +1658,11 @@
       const g = sheet('Guide');
       if (g) {
         guide = buildGuide(g);
-        // Google can return blanks for a column that mixes numbers and text (Step No: 1, 2, Intro, Closing)
-        const blank = g.filter(function (r) {
-          const k = Object.keys(r).filter(function (x) { return x.trim().toLowerCase() === 'step no'; })[0];
-          return k && String(r[k]).trim() === '' && String(r.Symptom || r.symptom || '').trim() !== '';
-        }).length;
-        if (blank) warn.push('Guide: ' + blank + ' rows have an empty Step No (format that column as Plain text)');
       }
       guide = addFullText(guide, sheet('Guide_FullText'));
       let note = label;
-      if (/google/i.test(label) && missing.length) note += ' · not read, built-in used: ' + missing.join(', ');
+      const lost = missing.filter(function (n) { return ['Files', 'Links', 'Notices'].indexOf(n) < 0; });   // those three tabs are optional
+      if (/google/i.test(label) && lost.length) note += ' · not read, built-in used: ' + lost.join(', ');
       if (warn.length) note += ' · ⚠ ' + warn.join('; ');
       applyModel(buildModel(steps), note);
     }
